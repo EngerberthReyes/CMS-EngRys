@@ -1,11 +1,11 @@
-import { serialize } from "cookie";
+import { stringify } from "cookie";
 import { NextResponse } from "next/server";
 
 export const GET = async (request) => {
   try {
     const cookieValue = request.cookies.get("cookieInformacion")?.value;
 
-    const serialized = serialize("cookieInformacion", "", {
+    const serialized = stringifyCookie("cookieInformacion", "", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",

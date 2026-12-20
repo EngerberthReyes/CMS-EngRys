@@ -742,8 +742,8 @@ const Noticias = () => {
                         type="file"
                       />
                       <Image
-                        width={28}
-                        height={28}
+                        width={18}
+                        height={20}
                         src={
                           temaActual !== "oscuro"
                             ? "/plus-solid-white.svg"

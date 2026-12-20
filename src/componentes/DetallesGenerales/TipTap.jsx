@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
 import {
   FaBold,
   FaHeading,
@@ -100,12 +99,14 @@ const MenuBar = ({ editor }) => {
       <section>
         <button
           type="button"
+          disabled={!editor.can().undo()}
           onClick={() => editor.chain().focus().undo().run()}
         >
           <FaUndo />
         </button>
         <button
           type="button"
+          disabled={!editor.can().redo()}
           onClick={() => editor.chain().focus().redo().run()}
         >
           <FaRedo />
@@ -117,13 +118,11 @@ const MenuBar = ({ editor }) => {
 
 export const Tiptap = ({ setDescription, resetKey = 0 }) => {
   const editor = useEditor({
-    extensions: [StarterKit, Underline],
-    content: ``,
+    extensions: [StarterKit],
+    content: "",
     immediatelyRender: false,
-
-    onUpdate: ({ editor }) => {
-      const html = editor.getHTML();
-      setDescription?.(html);
+    onUpdate: ({ editor: currentEditor }) => {
+      setDescription?.(currentEditor.getHTML());
     },
   });
 

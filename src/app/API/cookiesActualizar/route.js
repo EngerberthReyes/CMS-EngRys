@@ -1,4 +1,4 @@
-import { serialize } from "cookie";
+import { stringifyCookie } from "cookie";
 import { sign, verify } from "jsonwebtoken";
 import { NextResponse } from "next/server";
 import { consultar } from "@/mysql/base-de-datos";
@@ -190,7 +190,7 @@ const refrescarSesion = async (request) => {
     expiresIn: THIRTY_DAYS_IN_SECONDS,
   });
 
-  const nuevaCookie = serialize("cookieInformacion", nuevoToken, {
+  const nuevaCookie = stringifyCookie("cookieInformacion", nuevoToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
