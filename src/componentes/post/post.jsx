@@ -91,9 +91,7 @@ const extraerListaUrls = (valor) => {
       if (Array.isArray(parsed)) {
         return parsed.filter((item) => typeof item === "string" && item.trim());
       }
-    } catch {
-      // Si no es JSON válido, se trata como una única URL/ruta
-    }
+    } catch {}
   }
   return [texto];
 };

@@ -12,7 +12,6 @@
   color: #f4f4f6;
 }
 
-/* Capa 1: Fondo general de estrellas */
 .contenedorBody::before {
   content: "";
   position: fixed;
@@ -24,7 +23,6 @@
   pointer-events: none;
 }
 
-/* Capa 2: Panel lateral cruzado con epígrafe */
 .contenedorBody::after {
   content: "";
   position: fixed;
@@ -409,7 +407,6 @@
   background-color: rgba(20, 20, 24, 0.08);
 }
 
-/* Modo oscuro */
 @media (prefers-color-scheme: dark) {
   .contenedor_form {
     background-color: rgba(18, 18, 23, 0.92);
@@ -450,7 +447,6 @@
   }
 }
 
-/* Tablets y laptops pequeñas: centrar formulario y cruzar ambas imágenes */
 @media (max-width: 1200px) {
   .contenedorBody {
     padding: 2rem 1.25rem;
@@ -462,7 +458,6 @@
   }
 }
 
-/* Teléfonos */
 @media (max-width: 640px) {
   .contenedorBody {
     padding: 1rem 0.75rem;

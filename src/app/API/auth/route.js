@@ -41,7 +41,6 @@ const crearTransportadorGmail = () => {
   });
 };
 
-// POST: Verifica el correo, genera código en servidor (10 min) y envía email
 export const POST = async (request) => {
   try {
     const body = await request.json();
@@ -79,9 +78,8 @@ export const POST = async (request) => {
 
     const usuario = filasUsuario[0];
     const codigo = generarCodigoSeguro(11);
-    const expiraEn = new Date(Date.now() + 10 * 60 * 1000); // 10 minutos
+    const expiraEn = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Invalida códigos previos sin usar del mismo usuario
     await consultar(
       DB_CMS,
       `UPDATE codigos_recuperacion
@@ -90,7 +88,6 @@ export const POST = async (request) => {
       [usuario.id_persona],
     );
 
-    // Guarda el nuevo código con expiración
     await consultar(
       DB_CMS,
       `INSERT INTO codigos_recuperacion (id_persona, codigo, expira_en, usado)
@@ -130,7 +127,6 @@ export const POST = async (request) => {
   }
 };
 
-// PUT: Valida código vigente y actualiza la contraseña en base de datos
 export const PUT = async (request) => {
   try {
     const body = await request.json();

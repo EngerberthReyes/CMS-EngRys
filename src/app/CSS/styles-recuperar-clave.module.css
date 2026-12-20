@@ -225,7 +225,6 @@
   cursor: not-allowed;
 }
 
-/* Modo oscuro */
 @media (prefers-color-scheme: dark) {
   .contenedor_form {
     background-color: rgba(18, 18, 23, 0.92);
@@ -239,7 +238,6 @@
   }
 }
 
-/* Teléfonos */
 @media (max-width: 640px) {
   .contenedorBody {
     padding: 1rem 0.75rem;

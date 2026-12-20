@@ -204,7 +204,6 @@ const Registro = () => {
   const estadoSeleccionado = watch("estado");
   const municipioSeleccionado = watch("municipio");
 
-  // ¿Está completo el paso actual? Controla los botones "Siguiente" y "Completar Registro"
   const valores = watch();
   const llenos = (...campos) =>
     campos.every((c) => String(valores?.[c] ?? "").trim() !== "");
@@ -248,7 +247,6 @@ const Registro = () => {
           )
         );
       case 3:
-        // Redes sociales opcionales: solo se exige que lo escrito sea válido
         return sinErrores("facebook", "instagram", "x", "tiktok", "sitio_web");
       case 4:
         return (
@@ -272,7 +270,6 @@ const Registro = () => {
     setFechaActual(fechaHoy);
   }, []);
 
-  // Fecha de nacimiento en tres listas (día - mes - año) → se guarda como AAAA-MM-DD
   const anioActual = new Date().getFullYear();
   const aniosNacimiento = Array.from({ length: 120 }, (_, i) => anioActual - i);
   const diasEnMes =
@@ -297,7 +294,6 @@ const Registro = () => {
     }
   }, [diaNac, mesNac, anioNac, diasEnMes, setValue]);
 
-  // Obtener cédulas, correos y la lista completa de países desde /API/personas
   useEffect(() => {
     const obtenerInformacionBaseDeDatos = async () => {
       try {
@@ -329,7 +325,6 @@ const Registro = () => {
     obtenerInformacionBaseDeDatos();
   }, []);
 
-  // Nacionalidad V → país fijo Venezuela. Nacionalidad E → el usuario elige entre todos los países.
   useEffect(() => {
     if (nacionalidad === "V") {
       setValue("pais", "Venezuela", { shouldValidate: true });
@@ -340,7 +335,6 @@ const Registro = () => {
 
   const paisesDisponibles = nacionalidad === "V" ? ["Venezuela"] : paises;
 
-  // Helper: pide un nivel de ubicación a la API y devuelve un arreglo de nombres
   const pedirUbicacion = async (params, clave) => {
     try {
       const respuesta = await axios.get("/API/personas", { params });
@@ -354,7 +348,6 @@ const Registro = () => {
     }
   };
 
-  // País → estados
   useEffect(() => {
     let cancelado = false;
     setValue("estado", "");
@@ -379,7 +372,6 @@ const Registro = () => {
     };
   }, [pais, setValue]);
 
-  // Estado → ciudades (y municipios si es Venezuela)
   useEffect(() => {
     let cancelado = false;
     setValue("ciudad", "");
@@ -416,7 +408,6 @@ const Registro = () => {
     };
   }, [estadoSeleccionado, pais, setValue]);
 
-  // Municipio → parroquias (solo Venezuela)
   useEffect(() => {
     let cancelado = false;
     setValue("parroquia", "");
@@ -451,7 +442,6 @@ const Registro = () => {
     };
   }, [municipioSeleccionado, estadoSeleccionado, pais, setValue]);
 
-  // Validar cédula duplicada
   useEffect(() => {
     if (cedula && cedulas.includes(String(cedula))) {
       setMensajeCedula("Esta cédula ya está registrada");
@@ -461,7 +451,6 @@ const Registro = () => {
     }
   }, [cedula, cedulas]);
 
-  // Validar correo duplicado
   useEffect(() => {
     if (correo && correos.includes(correo)) {
       setMensajeCorreo("Este correo electrónico ya está registrado");
@@ -471,7 +460,6 @@ const Registro = () => {
     }
   }, [correo, correos]);
 
-  // Captura de pantalla de sitio web
   useEffect(() => {
     const screenShot = async (url) => {
       setInterruptorLoading(true);
@@ -545,7 +533,6 @@ const Registro = () => {
   const onSubmit = async (data) => {
     setMensajeErrorSubmit("");
 
-    // Enter en pasos anteriores avanza de paso en vez de enviar el formulario
     if (pasoFormulario !== 4) {
       siguienteFormulario();
       return;
@@ -666,7 +653,7 @@ const Registro = () => {
           />
         </section>
 
-        {/* PASO 1: DATOS PERSONALES */}
+        {}
         {pasoFormulario === 1 && (
           <>
             <section className={stylesRegistro.filaDoble}>
@@ -897,7 +884,7 @@ const Registro = () => {
           </>
         )}
 
-        {/* PASO 2: UBICACIÓN */}
+        {}
         {pasoFormulario === 2 && (
           <>
             <section className={stylesRegistro.grupoCampo}>
@@ -1081,7 +1068,7 @@ const Registro = () => {
           </>
         )}
 
-        {/* PASO 3: REDES SOCIALES */}
+        {}
         {pasoFormulario === 3 && (
           <>
             <section className={stylesRegistro.filaDoble}>
@@ -1246,7 +1233,7 @@ const Registro = () => {
           </>
         )}
 
-        {/* PASO 4: CREDENCIALES DE ACCESO */}
+        {}
         {pasoFormulario === 4 && (
           <>
             <section className={stylesRegistro.grupoCampo}>

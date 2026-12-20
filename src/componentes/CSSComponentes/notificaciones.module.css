@@ -21,7 +21,7 @@
   bottom: 1rem;
   left: 1rem;
   display: flex;
-  width: auto; /* 28 rem */
+  width: auto;
   word-break: break-all;
   align-items: center;
   justify-content: flex-start;
@@ -39,7 +39,9 @@
 .especial {
   padding: 1.5rem 2rem;
   border-radius: 20px;
-  transition: background-color, transform 500ms ease;
+  transition:
+    background-color,
+    transform 500ms ease;
 }
 
 .imagenCentro {

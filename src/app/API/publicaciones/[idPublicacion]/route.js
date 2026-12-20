@@ -5,9 +5,8 @@ import { consultar } from "@/mysql/base-de-datos";
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-// Roles (ajusta los números si tu tabla `roles` es distinta)
-const ROL_USUARIO_NORMAL = 2; // puede eliminar solo sus propias publicaciones
-const ROL_SIN_PERMISO = 3; // no puede eliminar
+const ROL_USUARIO_NORMAL = 2;
+const ROL_SIN_PERMISO = 3;
 
 const extraerMeta = (resultado) => {
   if (Array.isArray(resultado)) {
@@ -66,8 +65,6 @@ export const DELETE = async (request, context) => {
       );
     }
 
-    // Usuario normal (rol 2): solo puede borrar lo que él mismo publicó.
-    // Administradores (otros roles permitidos): pueden borrar cualquiera.
     const esUsuarioNormal = rol === ROL_USUARIO_NORMAL;
     const consultaPublicacion = esUsuarioNormal
       ? "DELETE FROM publicaciones WHERE id_publicacion = ? AND id_persona = ?;"

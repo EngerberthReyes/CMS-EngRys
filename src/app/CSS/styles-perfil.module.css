@@ -40,7 +40,6 @@
   pointer-events: none;
 }
 
-/* Cabecera */
 .header {
   position: sticky;
   top: 0;
@@ -165,7 +164,6 @@
   flex-shrink: 0;
 }
 
-/* Layout principal */
 .mainPrincipal {
   width: 100%;
   min-height: calc(100vh - 4.5rem);
@@ -544,7 +542,6 @@
   z-index: 30;
 }
 
-/* Modo oscuro por clase */
 :global(.modo-oscuro) .seccionSecundaria,
 :global(.modo-oscuro) .seccionTerciaria {
   background-color: rgba(18, 18, 24, 0.93);
@@ -598,7 +595,6 @@
   background-color: rgba(255, 255, 255, 0.12);
 }
 
-/* Modo oscuro por preferencia del sistema */
 @media (prefers-color-scheme: dark) {
   .seccionSecundaria,
   .seccionTerciaria {
@@ -654,7 +650,6 @@
   }
 }
 
-/* Tablets y pantallas medianas */
 @media (max-width: 1024px) {
   .main {
     flex-direction: column;

@@ -96,9 +96,7 @@ const normalizarLista = (valor) => {
       if (Array.isArray(parsed)) {
         return parsed.filter((item) => typeof item === "string" && item.trim());
       }
-    } catch {
-      // Si no es JSON válido, se trata como cadena simple
-    }
+    } catch {}
   }
   return [limpio];
 };

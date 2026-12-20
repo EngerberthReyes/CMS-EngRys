@@ -5,9 +5,8 @@ import { consultar } from "@/mysql/base-de-datos";
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-// Roles (ajusta los números si tu tabla `roles` es distinta)
-const ROL_USUARIO_NORMAL = 2; // puede publicar
-const ROL_SIN_PERMISO = 3; // no puede publicar
+const ROL_USUARIO_NORMAL = 2;
+const ROL_SIN_PERMISO = 3;
 
 const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
@@ -65,8 +64,6 @@ const verificarPermisoEscritura = (request) => {
   const idUsuario = payload?.idPersona ?? payload?.id_persona ?? null;
   const rol = Number(payload?.idRol ?? payload?.id_rol);
 
-  // Pueden publicar: administradores (rol 1 u otros) y usuarios normales (rol 2).
-  // No pueden: el rol 3 o una sesión sin rol válido.
   const puedeEscribir =
     Boolean(idUsuario) && !Number.isNaN(rol) && rol !== ROL_SIN_PERMISO;
 
@@ -98,7 +95,7 @@ const extraerRutaMedia = (valor) => {
   if (typeof valor === "string") {
     return limpiarTexto(valor);
   }
-  // Si llega un objeto File en FormData, no se guarda el objeto directo sin ruta/URL
+
   if (typeof valor === "object" && typeof valor.name === "string") {
     return null;
   }

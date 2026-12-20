@@ -50,7 +50,6 @@ const SobreNosotros = () => {
     { label: "Responsabilidad Social", apiUrl: "/API/descripcionInicial/5" },
   ];
 
-  // Obtener perfil de usuario activo
   useEffect(() => {
     const obtenerPerfil = async () => {
       if (perfilCerrado) return;
@@ -64,7 +63,6 @@ const SobreNosotros = () => {
     obtenerPerfil();
   }, [perfilCerrado]);
 
-  // Formatear nombre y apellido
   useEffect(() => {
     if (usuario) {
       const nombreCompleto = usuario.nombreCompletoUsuario || "";
@@ -77,7 +75,6 @@ const SobreNosotros = () => {
     }
   }, [usuario]);
 
-  // Cargar servicios / pilares
   useEffect(() => {
     const fetchDescriptions = async () => {
       try {
@@ -93,7 +90,6 @@ const SobreNosotros = () => {
     fetchDescriptions();
   }, []);
 
-  // Cargar Historia, Misión y Visión
   useEffect(() => {
     const fetchDescriptionsA = async () => {
       try {
@@ -189,7 +185,7 @@ const SobreNosotros = () => {
 
   return (
     <section className={stylesNosotros.contenedorBody}>
-      {/* BARRA DE NAVEGACIÓN */}
+      {}
       <header className={stylesNosotros.header}>
         <Link href="/" className={stylesNosotros.enlaceNormal}>
           <h1 className={stylesNosotros.tituloHeader}>EpíComputers</h1>
@@ -254,7 +250,7 @@ const SobreNosotros = () => {
         </section>
       </header>
 
-      {/* CONTENIDO PRINCIPAL */}
+      {}
       <main className={stylesNosotros.contenedorPrincipal}>
         <section className={stylesNosotros.bannerHero}>
           <h1 className={stylesNosotros.tituloHero}>Sobre EpíComputers</h1>
@@ -265,7 +261,7 @@ const SobreNosotros = () => {
         </section>
 
         <section className={stylesNosotros.gridContenido}>
-          {/* COLUMNA IZQUIERDA: SERVICIOS Y VALORES */}
+          {}
           <section className={stylesNosotros.tarjetaSeccion}>
             <h2 className={stylesNosotros.tituloSeccion}>
               Servicios de Nuestra Empresa
@@ -334,7 +330,7 @@ const SobreNosotros = () => {
             </ul>
           </section>
 
-          {/* COLUMNA DERECHA: HISTORIA, MISIÓN Y VISIÓN */}
+          {}
           <section className={stylesNosotros.tarjetaSeccion}>
             <h2 className={stylesNosotros.tituloSeccion}>EpíComputers...</h2>
 

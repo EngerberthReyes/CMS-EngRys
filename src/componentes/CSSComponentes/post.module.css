@@ -47,7 +47,6 @@
   pointer-events: none;
 }
 
-/* Cabecera */
 .header {
   position: sticky;
   top: 0;
@@ -130,7 +129,6 @@
   outline-offset: 2px;
 }
 
-/* Estructura principal */
 .main {
   display: flex;
   justify-content: center;
@@ -310,7 +308,6 @@
   flex-shrink: 0;
 }
 
-/* Modo oscuro */
 @media (prefers-color-scheme: dark) {
   .paginaContenedor {
     --bg-superficie: rgba(18, 18, 22, 0.92);
@@ -389,7 +386,6 @@
   border-color: #f4f4f6;
 }
 
-/* Movimiento reducido */
 @media (prefers-reduced-motion: reduce) {
   .enlace,
   .textArea,
@@ -402,7 +398,6 @@
   }
 }
 
-/* Responsive */
 @media (max-width: 1100px) {
   .main {
     flex-direction: column;

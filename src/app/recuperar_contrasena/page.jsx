@@ -107,7 +107,6 @@ const RecuperarClave = () => {
     mostrarTexto = `${segundosFormateados} Segundos Restantes`;
   }
 
-  // Paso 1: Solicitar envío de código al backend
   const enviarDatos = async (dato) => {
     setErrorGeneral("");
     setCorreoNoValido(false);
@@ -146,7 +145,6 @@ const RecuperarClave = () => {
     }
   };
 
-  // Paso 2: Validar formato y guardar código para enviarlo junto a la nueva clave
   const avanzarDesdeCodigo = async () => {
     setErrorGeneral("");
     const esValido = await trigger("codigoEnviado");
@@ -160,7 +158,6 @@ const RecuperarClave = () => {
     setPasoFormulario(3);
   };
 
-  // Paso 3: Enviar código + nueva contraseña para actualizar en backend
   const actualizarClaveFuncion = async (data) => {
     setErrorGeneral("");
     const nuevaClaveValor = data?.nuevaClave;
@@ -179,7 +176,6 @@ const RecuperarClave = () => {
         error?.response?.data?.error || "Error al restablecer la contraseña.";
       setErrorGeneral(mensajeServidor);
 
-      // Si el código expiró o es inválido, regresa al paso 2
       if (
         mensajeServidor.toLowerCase().includes("código") ||
         mensajeServidor.toLowerCase().includes("expirado")

@@ -28,7 +28,6 @@
   pointer-events: none;
 }
 
-/* Cabecera */
 .header {
   position: sticky;
   top: 0;
@@ -139,7 +138,6 @@
   flex-shrink: 0;
 }
 
-/* Contenedor principal */
 .mainPrincipal {
   display: flex;
   flex-direction: column;
@@ -305,7 +303,6 @@
   cursor: pointer;
 }
 
-/* Modo oscuro */
 @media (prefers-color-scheme: dark) {
   .seccionSecundaria {
     background-color: rgba(18, 18, 23, 0.92);
@@ -323,7 +320,6 @@
   }
 }
 
-/* Tablets y pantallas medianas */
 @media (max-width: 1000px) {
   .seccionSecundaria {
     flex: 1 1 100%;
@@ -344,7 +340,6 @@
   }
 }
 
-/* Teléfonos */
 @media (max-width: 640px) {
   .header {
     position: static;

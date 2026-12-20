@@ -8,8 +8,6 @@ const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const DB_WORLD = process.env.DB_WORLD_NAME || "world";
 const DB_VENEZUELA = process.env.DB_VENEZUELA_NAME || "venezuela";
 
-/* ───────────── utilidades ───────────── */
-
 const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
@@ -140,8 +138,6 @@ const listarParroquias = async (estado, municipio) => {
   );
 };
 
-/* ───────────── escritura en CMS (obtener o insertar) ───────────── */
-
 const obtenerOInsertarPais = async (nombre) => {
   const limpio = limpiarTexto(nombre) || "Venezuela";
   const existente = extraerFilas(
@@ -236,7 +232,6 @@ const obtenerOInsertarParroquia = async (idMunicipio, nombre) => {
 };
 
 const obtenerOInsertarCodigoPostal = async (idParroquia, codigo) => {
-  // El formulario envía "1000 - Distrito Capital": solo interesa el número.
   const digitos = String(codigo ?? "").match(/\d+/)?.[0];
   const numero = digitos ? Number(digitos) : null;
 
@@ -308,7 +303,6 @@ export const GET = async (request) => {
       });
     }
 
-    // Carga inicial: solo cédulas/correos (NUNCA la clave) y la lista de países.
     const [rawPersonas, paises] = await Promise.all([
       consultar(
         DB_CMS,
@@ -329,8 +323,6 @@ export const GET = async (request) => {
     );
   }
 };
-
-/* ───────────── POST ───────────── */
 
 export const POST = async (request) => {
   let paso = "leer_body";
@@ -373,8 +365,6 @@ export const POST = async (request) => {
       );
     }
     if (repetirClave !== undefined) {
-      // El cliente envía el hash bcrypt en claveHash y la clave en claro en
-      // repetirClave, por eso no se pueden comparar con !==.
       const venieneHasheada = /^\$2[aby]\$\d{2}\$/.test(clavePlana);
       const coinciden = venieneHasheada
         ? await compare(String(repetirClave), clavePlana)

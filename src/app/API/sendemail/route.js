@@ -76,7 +76,6 @@ export const POST = async (request) => {
     ]);
     const filasPersona = extraerFilas(rawPersona);
 
-    // Respuesta neutra para no revelar si el correo está registrado
     if (filasPersona.length === 0) {
       return NextResponse.json(
         {
@@ -93,8 +92,6 @@ export const POST = async (request) => {
       "Usuario";
     const codigo = generarCodigoRecuperacion();
 
-    // Recomendado: guarda `codigo` junto con `id_persona` y una fecha de expiración
-    // en tu base de datos para validarlo en el siguiente paso de recuperación.
     const data = await enviarCorreo(correoElectronico, nombreDestino, codigo);
 
     return NextResponse.json(
