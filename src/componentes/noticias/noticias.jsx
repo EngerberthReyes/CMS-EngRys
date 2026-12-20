@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Details from "@/componentes/DetallesGenerales/Details";
+import Detalles from "@/componentes/DetallesGenerales/Detalles";
 import stylesNoticias from "../CSSComponentes/noticias.module.css";
 import axios from "axios";
 import { useCmsSocket } from "@/hooks/useCmsSocket";
@@ -347,7 +347,7 @@ const NoticiasPublicadas = ({
               </section>
 
               <section style={{ minWidth: 0, width: "100%" }}>
-                {descripcion && <Details description={descripcion} />}
+                {descripcion && <Detalles descripcion={descripcion} />}
                 {enlaces.map((enlaceItem, idx) => (
                   <div
                     key={`${enlaceItem}-${idx}`}

@@ -1,4 +1,3 @@
-import { stringifyCookie } from "cookie";
 import { sign, verify } from "jsonwebtoken";
 import { NextResponse } from "next/server";
 import { consultar } from "@/mysql/base-de-datos";
@@ -52,9 +51,18 @@ const formatearNombreCorto = (fila, payloadPrevio = {}) => {
   return `${partes[0]} ${partes[1]}`;
 };
 
-// SEGURIDAD: la sesión se renueva SIEMPRE para el usuario del token (por id),
-// nunca para un correo que llegue en el cuerpo de la petición. Antes, cualquier
-// usuario con sesión podía pedir un token de otra persona enviando su correo.
+const mapearNacionalidad = (idNacionalidad, fallback) => {
+  if (idNacionalidad === 1) return "Venezolano";
+  if (idNacionalidad === 2) return "Extranjero";
+  return fallback ?? null;
+};
+
+const mapearGenero = (idGenero, fallback) => {
+  if (idGenero === 1) return "Masculino";
+  if (idGenero === 2) return "Femenino";
+  return fallback ?? null;
+};
+
 const refrescarSesion = async (request) => {
   const cookieValue = request.cookies.get("cookieInformacion")?.value;
   if (!cookieValue) {
@@ -157,6 +165,11 @@ const refrescarSesion = async (request) => {
     nombreCompletoUsuario,
     nombreCorto,
     cedula: perfilActual.cedula ?? datosLimpios.cedula ?? "",
+    nacional: mapearNacionalidad(
+      perfilActual.id_nacionalidad,
+      datosLimpios.nacional,
+    ),
+    genero: mapearGenero(perfilActual.id_genero, datosLimpios.genero),
     correoElectronicoDeUsuario:
       perfilActual.correo_electronico ??
       datosLimpios.correoElectronicoDeUsuario ??
@@ -190,14 +203,6 @@ const refrescarSesion = async (request) => {
     expiresIn: THIRTY_DAYS_IN_SECONDS,
   });
 
-  const nuevaCookie = stringifyCookie("cookieInformacion", nuevoToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: THIRTY_DAYS_IN_SECONDS,
-    path: "/",
-  });
-
   const response = NextResponse.json(
     {
       ...payloadActualizado,
@@ -206,7 +211,14 @@ const refrescarSesion = async (request) => {
     { status: 200 },
   );
 
-  response.headers.set("Set-Cookie", nuevaCookie);
+  response.cookies.set("cookieInformacion", nuevoToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: THIRTY_DAYS_IN_SECONDS,
+    path: "/",
+  });
+
   return { response };
 };
 
@@ -224,7 +236,6 @@ export const GET = async (request) => {
   }
 };
 
-// El POST se conserva por compatibilidad, pero ignora el correo del cuerpo.
 export const POST = async (request) => {
   try {
     const { error, response } = await refrescarSesion(request);

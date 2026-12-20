@@ -4,8 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import axios from "axios";
-import Details from "@/componentes/DetallesGenerales/DetailsTres";
-import DetailsCuatro from "@/componentes/DetallesGenerales/DetailsCuatro";
+import DetallesTres from "@/componentes/DetallesGenerales/DetallesTres";
+import DetallesCuatro from "@/componentes/DetallesGenerales/DetallesCuatro";
 import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 import { useRouter } from "next/navigation";
 import "../CSS/aplicacion.css";
@@ -299,8 +299,8 @@ const SobreNosotros = () => {
                   ) : (
                     <section className={stylesNosotros.cuerpoBloque}>
                       <section className={stylesNosotros.contenidoTexto}>
-                        <Details
-                          description={
+                        <DetallesTres
+                          Descripcion={
                             item?.contenido || "Descripción no disponible"
                           }
                         />
@@ -390,8 +390,8 @@ const SobreNosotros = () => {
                       </header>
 
                       <section className={stylesNosotros.contenidoTexto}>
-                        <DetailsCuatro
-                          description={
+                        <DetallesCuatro
+                          descripcion={
                             item?.contenido || "Descripción no disponible"
                           }
                         />

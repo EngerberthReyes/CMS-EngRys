@@ -1,7 +1,6 @@
 import { consultar } from "@/mysql/base-de-datos.js";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
-import { serialize } from "cookie";
 import { compare } from "bcryptjs";
 
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
@@ -15,24 +14,8 @@ const extraerFilas = (resultado) => {
   return Array.isArray(resultado) ? resultado : [];
 };
 
-const extraerMeta = (resultado) => {
-  if (
-    Array.isArray(resultado) &&
-    resultado[0] &&
-    !Array.isArray(resultado[0])
-  ) {
-    return resultado[0];
-  }
-  return resultado && typeof resultado === "object" ? resultado : {};
-};
-
 export const GET = async () => {
   try {
-    const datosUsuario = `
-      SELECT id_persona, cedula, correo_electronico, id_rol
-      FROM personas;
-    `;
-
     const consultarPais = `
       SELECT DISTINCT
         est.nombre_estado AS estado,
@@ -46,17 +29,12 @@ export const GET = async () => {
       JOIN municipios AS muni ON muni.id_ciudad = ciu.id_ciudad
       JOIN parroquias AS parr ON parr.id_municipio = muni.id_municipio
       LEFT JOIN codigos_postales AS cod ON cod.id_parroquia = parr.id_parroquia
-      ORDER BY est.nombre_estado ASC, ciu.nombre_ciudad ASC
-      LIMIT 23;
+      ORDER BY est.nombre_estado ASC, ciu.nombre_ciudad ASC;
     `;
 
-    const [rawPersonas, rawPaises] = await Promise.all([
-      consultar(DB_CMS, datosUsuario),
-      consultar(DB_CMS, consultarPais),
-    ]);
+    const rawPaises = await consultar(DB_CMS, consultarPais);
 
     return NextResponse.json({
-      personas: extraerFilas(rawPersonas),
       paises: extraerFilas(rawPaises),
     });
   } catch (error) {
@@ -130,7 +108,7 @@ export const POST = async (request) => {
 
     if (filas.length === 0) {
       return NextResponse.json(
-        { error: "Credenciales inválidas.", verificacionDeClave: false },
+        { error: "Credenciales inválidas." },
         { status: 401 },
       );
     }
@@ -142,7 +120,7 @@ export const POST = async (request) => {
 
     if (!verificacionDeClave) {
       return NextResponse.json(
-        { error: "Contraseña incorrecta.", verificacionDeClave: false },
+        { error: "Credenciales inválidas." },
         { status: 401 },
       );
     }
@@ -215,14 +193,6 @@ export const POST = async (request) => {
       { expiresIn: THIRTY_DAYS_IN_SECONDS },
     );
 
-    const cookieSegura = serialize("cookieInformacion", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: THIRTY_DAYS_IN_SECONDS,
-      path: "/",
-    });
-
     const response = NextResponse.json(
       {
         verificacionDeClave: true,
@@ -238,7 +208,14 @@ export const POST = async (request) => {
       { status: 200 },
     );
 
-    response.headers.set("Set-Cookie", cookieSegura);
+    response.cookies.set("cookieInformacion", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: THIRTY_DAYS_IN_SECONDS,
+      path: "/",
+    });
+
     return response;
   } catch (error) {
     console.error("Error en POST de autenticación:", error);

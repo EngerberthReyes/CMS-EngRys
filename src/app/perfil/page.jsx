@@ -8,7 +8,7 @@ import axios from "axios";
 import "../CSS/aplicacion.css";
 import stylesPerfil from "../CSS/styles-perfil.module.css";
 import { useRouter } from "next/navigation";
-import Details from "@/componentes/DetallesGenerales/Details";
+import Detalles from "@/componentes/DetallesGenerales/Detalles";
 import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 
 const MESES_PERFIL = [
@@ -748,8 +748,8 @@ const Perfil = () => {
                       </section>
                     ) : (
                       <section className={stylesPerfil.vistaSobreMi}>
-                        <Details
-                          description={
+                        <Detalles
+                          Descripcion={
                             descripcionPerfilModificacion?.descripcion_personal ||
                             "Descripción Personal"
                           }
@@ -977,8 +977,8 @@ const Perfil = () => {
                                     <section
                                       className={stylesPerfil.detalleTexto}
                                     >
-                                      <Details
-                                        description={
+                                      <Detalles
+                                        Descripcion={
                                           direccionActualizada ||
                                           usuario?.direccionCompleta ||
                                           ""

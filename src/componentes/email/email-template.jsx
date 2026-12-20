@@ -1,5 +1,3 @@
-import * as React from "react";
-
 export const EmailTemplate = ({ firstName = "Usuario", codigo = "" }) => {
   const nombreLimpio =
     typeof firstName === "string" && firstName.trim()
@@ -43,21 +41,23 @@ export const EmailTemplate = ({ firstName = "Usuario", codigo = "" }) => {
         contraseña. Si no solicitaste este correo, puedes ignorarlo.
       </p>
 
-      <section
-        style={{
-          display: "inline-block",
-          padding: "14px 24px",
-          backgroundColor: "#1c1c1c",
-          border: "1px solid #333333",
-          borderRadius: "6px",
-          fontSize: "28px",
-          fontWeight: "bold",
-          letterSpacing: "6px",
-          color: "#ffffff",
-        }}
-      >
-        {codigoLimpio}
-      </section>
+      {codigoLimpio ? (
+        <section
+          style={{
+            display: "inline-block",
+            padding: "14px 24px",
+            backgroundColor: "#1c1c1c",
+            border: "1px solid #333333",
+            borderRadius: "6px",
+            fontSize: "28px",
+            fontWeight: "bold",
+            letterSpacing: "6px",
+            color: "#ffffff",
+          }}
+        >
+          {codigoLimpio}
+        </section>
+      ) : null}
     </section>
   );
 };

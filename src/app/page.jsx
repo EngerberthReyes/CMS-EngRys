@@ -192,7 +192,7 @@ const PaginaPrincipal = () => {
                     />
                   </section>
                 ) : (
-                  <DetallesInicio descripcion={descripcionInicial} />
+                  <DetallesInicio Descripcion={descripcionInicial} />
                 )}
 
                 {puedeEditar && (
@@ -233,6 +233,7 @@ const PaginaPrincipal = () => {
                     src="/Imagenes/PCGamer.png"
                     width={900}
                     height={720}
+                    loading="eager"
                     alt="PC Gamer armada por EpíComputers"
                   />
                 </section>

@@ -1,9 +1,11 @@
-import { stringify } from "cookie";
+import { stringifyCookie } from "cookie";
 import { NextResponse } from "next/server";
 
 export const GET = async (request) => {
   try {
-    const cookieValue = request.cookies.get("cookieInformacion")?.value;
+    const teniaCookie = Boolean(
+      request.cookies.get("cookieInformacion")?.value,
+    );
 
     const serialized = stringifyCookie("cookieInformacion", "", {
       httpOnly: true,
@@ -18,7 +20,7 @@ export const GET = async (request) => {
       {
         ok: true,
         mensaje: "Cookie eliminada",
-        teniaCookie: Boolean(cookieValue),
+        teniaCookie,
       },
       { status: 200 },
     );

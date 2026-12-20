@@ -1,4 +1,3 @@
-import { stringifyCookie } from "cookie";
 import { sign, verify } from "jsonwebtoken";
 import { NextResponse } from "next/server";
 import { consultar } from "@/mysql/base-de-datos";
@@ -94,7 +93,7 @@ export const PUT = async (request) => {
       null;
     const idToken = payload?.idPersona ?? payload?.id_persona ?? null;
 
-    if (!correo && !idToken) {
+    if (!idToken && !correo) {
       return NextResponse.json(
         { error: "Token sin datos de identificación de usuario." },
         { status: 401 },
@@ -116,12 +115,12 @@ export const PUT = async (request) => {
       );
     }
 
-    const consultaUsuario = correo
-      ? `SELECT id_persona, correo_electronico FROM personas WHERE correo_electronico = ? LIMIT 1;`
-      : `SELECT id_persona, correo_electronico FROM personas WHERE id_persona = ? LIMIT 1;`;
+    const consultaUsuario = idToken
+      ? `SELECT id_persona, correo_electronico FROM personas WHERE id_persona = ? LIMIT 1;`
+      : `SELECT id_persona, correo_electronico FROM personas WHERE correo_electronico = ? LIMIT 1;`;
 
     const rawUsuario = await consultar(DB_CMS, consultaUsuario, [
-      correo || idToken,
+      idToken || correo,
     ]);
     const filasUsuario = extraerFilas(rawUsuario);
 
@@ -134,15 +133,13 @@ export const PUT = async (request) => {
 
     const usuarioBd = filasUsuario[0];
 
-    const consultaActualizacion = `
-      UPDATE personas
-      SET descripcion_personal = ?
-      WHERE id_persona = ?;
-    `;
-    await consultar(DB_CMS, consultaActualizacion, [
-      nuevaDescripcion,
-      usuarioBd.id_persona,
-    ]);
+    await consultar(
+      DB_CMS,
+      `UPDATE personas
+       SET descripcion_personal = ?
+       WHERE id_persona = ?;`,
+      [nuevaDescripcion, usuarioBd.id_persona],
+    );
 
     const { iat: _iat, exp: _exp, ...tokenLimpio } = payload;
     const payloadActualizado = {
@@ -156,16 +153,16 @@ export const PUT = async (request) => {
       expiresIn: THIRTY_DAYS_IN_SECONDS,
     });
 
-    const nuevaCookie = stringifyCookie("cookieInformacion", nuevoToken, {
+    const response = NextResponse.json(nuevaDescripcion, { status: 200 });
+
+    response.cookies.set("cookieInformacion", nuevoToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      sameSite: "lax",
       maxAge: THIRTY_DAYS_IN_SECONDS,
       path: "/",
     });
 
-    const response = NextResponse.json(nuevaDescripcion, { status: 200 });
-    response.headers.set("Set-Cookie", nuevaCookie);
     return response;
   } catch (error) {
     console.error("Error en PUT de descripción personal:", error);

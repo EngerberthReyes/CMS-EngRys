@@ -100,16 +100,37 @@ const Contactanos = () => {
     obtenerContactInfo();
   }, [obtenerContactInfo]);
 
+  const obtenerNombreCompletoUsuario = (u) => {
+    if (!u || typeof u !== "object") return "";
+    const directo =
+      u.nombreCompletoUsuario ??
+      u.nombre_completo ??
+      u.nombreCompleto ??
+      u.nombres ??
+      u.nombre_usuario ??
+      "";
+    if (typeof directo === "string" && directo.trim()) {
+      return directo.trim();
+    }
+    return `${u.nombre ?? ""} ${u.apellido ?? ""}`.trim();
+  };
+
+  const formatearNombreCorto = (nombreCompleto = "") => {
+    const partes = nombreCompleto.trim().split(/\s+/).filter(Boolean);
+    if (partes.length === 0) return "";
+    if (partes.length === 1) return partes[0];
+    if (partes.length >= 4) return `${partes[0]} ${partes[2]}`;
+    return `${partes[0]} ${partes[1]}`;
+  };
+
   useEffect(() => {
     if (!usuario) {
       setNombreDeUsuario("");
       return;
     }
-    const nombreCompleto = usuario.nombreCompletoUsuario || "";
-    const nombreApellido = nombreCompleto.trim().split(/\s+/);
-    setNombreDeUsuario(
-      `${nombreApellido[0] || ""} ${nombreApellido[2] || ""}`.trim(),
-    );
+
+    const nombreCompleto = obtenerNombreCompletoUsuario(usuario);
+    setNombreDeUsuario(formatearNombreCorto(nombreCompleto));
   }, [usuario]);
 
   const cerrarPerfil = async () => {
