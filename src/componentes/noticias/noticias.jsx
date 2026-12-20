@@ -7,12 +7,12 @@ import stylesNoticias from "../CSSComponentes/noticias.module.css";
 import axios from "axios";
 import { useCmsSocket } from "@/hooks/useCmsSocket";
 
-function obtenerIdNoticia(item) {
+const obtenerIdNoticia = (item) => {
   const valor = Number(item?.id_noticia ?? item?.id);
   return Number.isInteger(valor) && valor > 0 ? valor : null;
-}
+};
 
-function formatearPrimerNombreYApellido(item, nombreRespaldo = "") {
+const formatearPrimerNombreYApellido = (item, nombreRespaldo = "") => {
   const rawNombre =
     typeof item?.nombre === "string" && item.nombre.trim()
       ? item.nombre.trim()
@@ -56,9 +56,9 @@ function formatearPrimerNombreYApellido(item, nombreRespaldo = "") {
     return `${partes[0]} ${partes[2]}`;
   }
   return `${partes[0]} ${partes[1]}`;
-}
+};
 
-function normalizarFoto(valor, version = 0) {
+const normalizarFoto = (valor, version = 0) => {
   if (typeof valor !== "string" || !valor.trim()) {
     return "/Imagenes/epigrafe73.png";
   }
@@ -80,9 +80,9 @@ function normalizarFoto(valor, version = 0) {
     .join("/");
 
   return version > 0 ? `${codificada}?v=${version}` : codificada;
-}
+};
 
-function normalizarLista(valor) {
+const normalizarLista = (valor) => {
   if (Array.isArray(valor)) {
     return valor.filter((item) => typeof item === "string" && item.trim());
   }
@@ -101,9 +101,9 @@ function normalizarLista(valor) {
     }
   }
   return [limpio];
-}
+};
 
-function convertirEmbedYoutube(url) {
+const convertirEmbedYoutube = (url) => {
   if (typeof url !== "string") return "";
   if (url.includes("youtube.com/watch?v=")) {
     return url.replace("watch?v=", "embed/");
@@ -113,7 +113,7 @@ function convertirEmbedYoutube(url) {
     return id ? `https://www.youtube.com/embed/${id}` : url;
   }
   return url;
-}
+};
 
 const NoticiasPublicadas = ({
   noticia = [],
@@ -186,7 +186,7 @@ const NoticiasPublicadas = ({
 
     try {
       const respuestaBorrado = await axios.delete(`/API/noticias/${idNum}`);
-      if (typeof enviandoBorrado === "function") {
+      if (typeof enviandoBorrado === "const") {
         await enviandoBorrado(respuestaBorrado, idNum);
       }
     } catch (error) {

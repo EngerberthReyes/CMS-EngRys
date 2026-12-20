@@ -5,14 +5,14 @@ import { consultar } from "@/mysql/base-de-datos";
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function extraerMeta(resultado) {
+const extraerMeta = (resultado) => {
   if (Array.isArray(resultado)) {
     const primero = resultado.find(
       (item) => item && typeof item === "object" && !Array.isArray(item),
@@ -20,7 +20,7 @@ function extraerMeta(resultado) {
     return primero || {};
   }
   return resultado && typeof resultado === "object" ? resultado : {};
-}
+};
 
 export const GET = async () => {
   try {

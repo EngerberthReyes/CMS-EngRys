@@ -4,7 +4,7 @@ import { consultar } from "@/mysql/base-de-datos";
 
 const JWT_SECRET = process.env.JWT_SECRET || "secret";
 
-function verificarCookie(request) {
+const verificarCookie = (request) => {
   const token = request.cookies.get("cookieInformacion")?.value;
 
   if (!token) {
@@ -23,7 +23,7 @@ function verificarCookie(request) {
       status: 401,
     };
   }
-}
+};
 
 export const GET = async (request) => {
   const auth = verificarCookie(request);

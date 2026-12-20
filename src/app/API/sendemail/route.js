@@ -1,21 +1,46 @@
+import crypto from "crypto";
 import { Resend } from "resend";
 import { NextResponse } from "next/server";
 import { EmailTemplate } from "@/componentes/email/email-template.jsx";
 import { consultar } from "@/mysql/base-de-datos";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const RESEND_FROM =
+  process.env.RESEND_FROM || "EpíComputers <onboarding@resend.dev>";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function esCorreoValido(correo) {
+const esCorreoValido = (correo) => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
-}
+};
+
+const generarCodigoRecuperacion = () => {
+  return String(crypto.randomInt(100000, 1000000));
+};
+
+const enviarCorreo = async (correo, nombre, codigo) => {
+  const resend = new Resend(RESEND_API_KEY);
+  const { data, error } = await resend.emails.send({
+    from: RESEND_FROM,
+    to: [correo],
+    subject: "Recuperar Contraseña - EpíComputers",
+    react: EmailTemplate({ firstName: nombre, codigo }),
+    text: `Tu código de recuperación de contraseña para EpíComputers es: ${codigo}`,
+  });
+
+  if (error) {
+    console.error("Error devuelto por Resend:", error);
+    throw new Error("No se pudo enviar el correo de recuperación.");
+  }
+
+  return data;
+};
 
 export const POST = async (request) => {
   try {
@@ -27,14 +52,10 @@ export const POST = async (request) => {
       );
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const correoElectronico =
       typeof body?.correoElectronico === "string"
-        ? body.correoElectronico.trim()
-        : "";
-    const codigo =
-      body?.codigo !== undefined && body?.codigo !== null
-        ? String(body.codigo).trim()
+        ? body.correoElectronico.trim().toLowerCase()
         : "";
 
     if (!correoElectronico || !esCorreoValido(correoElectronico)) {
@@ -44,17 +65,10 @@ export const POST = async (request) => {
       );
     }
 
-    if (!codigo) {
-      return NextResponse.json(
-        { error: "El código de recuperación es obligatorio." },
-        { status: 400 },
-      );
-    }
-
     const consultaPersona = `
-      SELECT nombre, apellido, correo_electronico
+      SELECT id_persona, nombre, apellido, correo_electronico
       FROM personas
-      WHERE correo_electronico = ?
+      WHERE LOWER(correo_electronico) = ?
       LIMIT 1;
     `;
     const rawPersona = await consultar(DB_CMS, consultaPersona, [
@@ -62,12 +76,14 @@ export const POST = async (request) => {
     ]);
     const filasPersona = extraerFilas(rawPersona);
 
+    // Respuesta neutra para no revelar si el correo está registrado
     if (filasPersona.length === 0) {
       return NextResponse.json(
         {
-          error: "No existe una cuenta registrada con ese correo electrónico.",
+          mensaje:
+            "Si el correo está registrado, recibirás un código de recuperación.",
         },
-        { status: 404 },
+        { status: 200 },
       );
     }
 
@@ -75,27 +91,16 @@ export const POST = async (request) => {
     const nombreDestino =
       [usuario.nombre, usuario.apellido].filter(Boolean).join(" ").trim() ||
       "Usuario";
+    const codigo = generarCodigoRecuperacion();
 
-    const resend = new Resend(RESEND_API_KEY);
-    const { data, error } = await resend.emails.send({
-      from: process.env.RESEND_FROM || "EpíComputers <onboarding@resend.dev>",
-      to: [correoElectronico],
-      subject: "Recuperar Contraseña - EpíComputers",
-      react: EmailTemplate({ firstName: nombreDestino, codigo }),
-      text: `Tu código de recuperación de contraseña para EpíComputers es: ${codigo}`,
-    });
-
-    if (error) {
-      console.error("Error devuelto por Resend:", error);
-      return NextResponse.json(
-        { error: "No se pudo enviar el correo de recuperación." },
-        { status: 502 },
-      );
-    }
+    // Recomendado: guarda `codigo` junto con `id_persona` y una fecha de expiración
+    // en tu base de datos para validarlo en el siguiente paso de recuperación.
+    const data = await enviarCorreo(correoElectronico, nombreDestino, codigo);
 
     return NextResponse.json(
       {
-        mensaje: "Todo salió bien",
+        mensaje:
+          "Si el correo está registrado, recibirás un código de recuperación.",
         id: data?.id ?? null,
       },
       { status: 200 },
@@ -103,7 +108,7 @@ export const POST = async (request) => {
   } catch (error) {
     console.error("Error en POST de envío de correo:", error);
     return NextResponse.json(
-      { error: "Error interno del servidor al enviar el correo." },
+      { error: "No se pudo procesar la solicitud de recuperación." },
       { status: 500 },
     );
   }

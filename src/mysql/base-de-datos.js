@@ -1,6 +1,6 @@
 import mysql from "serverless-mysql";
 
-function obtenerConfig(database) {
+const obtenerConfig = (database) => {
   const port = Number(process.env.DB_PORT);
 
   return {
@@ -10,7 +10,7 @@ function obtenerConfig(database) {
     port: Number.isInteger(port) && port > 0 ? port : 3306,
     database,
   };
-}
+};
 
 export const consultar = async (database, sql, values = []) => {
   const db = mysql({ config: obtenerConfig(database) });

@@ -9,14 +9,14 @@ const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const ROL_USUARIO_NORMAL = 2; // puede publicar
 const ROL_SIN_PERMISO = 3; // no puede publicar
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function extraerInsertId(resultado) {
+const extraerInsertId = (resultado) => {
   if (resultado && typeof resultado === "object" && "insertId" in resultado) {
     return resultado.insertId;
   }
@@ -27,9 +27,9 @@ function extraerInsertId(resultado) {
     if (primero) return primero.insertId;
   }
   return null;
-}
+};
 
-function emitirEventoWs(payload) {
+const emitirEventoWs = (payload) => {
   if (typeof globalThis.__cmsWsBroadcast === "function") {
     try {
       globalThis.__cmsWsBroadcast(payload);
@@ -37,9 +37,9 @@ function emitirEventoWs(payload) {
       console.error("Error al emitir evento WebSocket de publicaciones:", err);
     }
   }
-}
+};
 
-function verificarPermisoEscritura(request) {
+const verificarPermisoEscritura = (request) => {
   const cookieValue = request.cookies.get("cookieInformacion")?.value;
   if (!cookieValue) {
     return {
@@ -85,15 +85,15 @@ function verificarPermisoEscritura(request) {
     rol,
     esUsuarioNormal: rol === ROL_USUARIO_NORMAL,
   };
-}
+};
 
-function limpiarTexto(valor) {
+const limpiarTexto = (valor) => {
   if (typeof valor !== "string") return null;
   const trimmed = valor.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
+};
 
-function extraerRutaMedia(valor) {
+const extraerRutaMedia = (valor) => {
   if (!valor) return null;
   if (typeof valor === "string") {
     return limpiarTexto(valor);
@@ -103,9 +103,9 @@ function extraerRutaMedia(valor) {
     return null;
   }
   return null;
-}
+};
 
-async function leerDatosPublicacion(request) {
+const leerDatosPublicacion = async (request) => {
   const contentType = request.headers.get("content-type") || "";
 
   if (contentType.includes("multipart/form-data")) {
@@ -151,7 +151,7 @@ async function leerDatosPublicacion(request) {
     urlVideo: extraerRutaMedia(body?.urlVideo ?? body?.url_video),
     video: extraerRutaMedia(body?.video),
   };
-}
+};
 
 export const GET = async () => {
   try {

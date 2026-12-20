@@ -8,12 +8,23 @@ const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const THIRTY_DAYS_IN_SECONDS = 60 * 60 * 24 * 30;
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
+
+const extraerMeta = (resultado) => {
+  if (
+    Array.isArray(resultado) &&
+    resultado[0] &&
+    !Array.isArray(resultado[0])
+  ) {
+    return resultado[0];
+  }
+  return resultado && typeof resultado === "object" ? resultado : {};
+};
 
 export const GET = async () => {
   try {

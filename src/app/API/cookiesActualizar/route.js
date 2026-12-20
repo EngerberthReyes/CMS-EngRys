@@ -7,19 +7,19 @@ const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const THIRTY_DAYS_IN_SECONDS = 60 * 60 * 24 * 30;
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function primerPalabra(texto = "") {
+const primerPalabra = (texto = "") => {
   if (typeof texto !== "string") return "";
   return texto.trim().split(/\s+/).filter(Boolean)[0] || "";
-}
+};
 
-function construirNombreCompleto(fila, payloadPrevio = {}) {
+const construirNombreCompleto = (fila, payloadPrevio = {}) => {
   const nombre = fila?.nombre ?? payloadPrevio?.nombre ?? "";
   const apellido = fila?.apellido ?? payloadPrevio?.apellido ?? "";
   const combinado = `${nombre} ${apellido}`.trim();
@@ -33,9 +33,9 @@ function construirNombreCompleto(fila, payloadPrevio = {}) {
     payloadPrevio?.nombre_completo ??
     "";
   return typeof previo === "string" ? previo.trim() : "";
-}
+};
 
-function formatearNombreCorto(fila, payloadPrevio = {}) {
+const formatearNombreCorto = (fila, payloadPrevio = {}) => {
   const pNombre = primerPalabra(fila?.nombre ?? payloadPrevio?.nombre ?? "");
   const pApellido = primerPalabra(
     fila?.apellido ?? payloadPrevio?.apellido ?? "",
@@ -50,12 +50,12 @@ function formatearNombreCorto(fila, payloadPrevio = {}) {
   if (partes.length === 1) return partes[0];
   if (partes.length >= 4) return `${partes[0]} ${partes[2]}`;
   return `${partes[0]} ${partes[1]}`;
-}
+};
 
 // SEGURIDAD: la sesión se renueva SIEMPRE para el usuario del token (por id),
 // nunca para un correo que llegue en el cuerpo de la petición. Antes, cualquier
 // usuario con sesión podía pedir un token de otra persona enviando su correo.
-async function refrescarSesion(request) {
+const refrescarSesion = async (request) => {
   const cookieValue = request.cookies.get("cookieInformacion")?.value;
   if (!cookieValue) {
     return {
@@ -208,7 +208,7 @@ async function refrescarSesion(request) {
 
   response.headers.set("Set-Cookie", nuevaCookie);
   return { response };
-}
+};
 
 export const GET = async (request) => {
   try {

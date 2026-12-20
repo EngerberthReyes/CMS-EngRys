@@ -7,12 +7,12 @@ import stylesPost from "../CSSComponentes/post.module.css";
 import axios from "axios";
 import { useCmsSocket } from "@/hooks/useCmsSocket";
 
-function obtenerIdPublicacion(item) {
+const obtenerIdPublicacion = (item) => {
   const valor = Number(item?.id_publicacion ?? item?.id);
   return Number.isInteger(valor) && valor > 0 ? valor : null;
-}
+};
 
-function formatearPrimerNombreYApellido(elementoPost, respaldo = "") {
+const formatearPrimerNombreYApellido = (elementoPost, respaldo = "") => {
   const rawNombre =
     typeof elementoPost?.nombre === "string" && elementoPost.nombre.trim()
       ? elementoPost.nombre.trim()
@@ -51,9 +51,9 @@ function formatearPrimerNombreYApellido(elementoPost, respaldo = "") {
   if (partes.length === 1) return partes[0];
   if (partes.length >= 4) return `${partes[0]} ${partes[2]}`;
   return `${partes[0]} ${partes[1]}`;
-}
+};
 
-function normalizarFoto(valor, version = 0) {
+const normalizarFoto = (valor, version = 0) => {
   if (typeof valor !== "string" || !valor.trim()) {
     return "/Imagenes/epigrafe73.png";
   }
@@ -75,9 +75,9 @@ function normalizarFoto(valor, version = 0) {
     .join("/");
 
   return version > 0 ? `${codificada}?v=${version}` : codificada;
-}
+};
 
-function extraerListaUrls(valor) {
+const extraerListaUrls = (valor) => {
   if (Array.isArray(valor)) {
     return valor.filter((item) => typeof item === "string" && item.trim());
   }
@@ -96,9 +96,9 @@ function extraerListaUrls(valor) {
     }
   }
   return [texto];
-}
+};
 
-function convertirEmbedYoutube(url) {
+const convertirEmbedYoutube = (url) => {
   if (typeof url !== "string") return "";
   if (url.includes("youtube.com/watch?v=")) {
     return url.replace("watch?v=", "embed/");
@@ -108,7 +108,7 @@ function convertirEmbedYoutube(url) {
     return id ? `https://www.youtube.com/embed/${id}` : url;
   }
   return url;
-}
+};
 
 const Post = ({ post = [], usuario, enviandoBorrado }) => {
   const idsEliminadosRef = useRef(new Set());
@@ -196,7 +196,7 @@ const Post = ({ post = [], usuario, enviandoBorrado }) => {
       const respuestaBorrado = await axios.delete(
         `/API/publicaciones/${idNum}`,
       );
-      if (typeof enviandoBorrado === "function") {
+      if (typeof enviandoBorrado === "const") {
         await enviandoBorrado(respuestaBorrado, idNum);
       }
     } catch (error) {

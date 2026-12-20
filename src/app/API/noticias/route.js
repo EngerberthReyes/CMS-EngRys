@@ -5,14 +5,14 @@ import { consultar } from "@/mysql/base-de-datos";
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function extraerInsertId(resultado) {
+const extraerInsertId = (resultado) => {
   if (resultado && typeof resultado === "object" && "insertId" in resultado) {
     return resultado.insertId;
   }
@@ -23,9 +23,9 @@ function extraerInsertId(resultado) {
     if (primero) return primero.insertId;
   }
   return null;
-}
+};
 
-function emitirEventoWs(payload) {
+const emitirEventoWs = (payload) => {
   if (typeof globalThis.__cmsWsBroadcast === "function") {
     try {
       globalThis.__cmsWsBroadcast(payload);
@@ -33,9 +33,9 @@ function emitirEventoWs(payload) {
       console.error("Error al emitir evento WebSocket de noticias:", err);
     }
   }
-}
+};
 
-function verificarPermisoEscritura(request) {
+const verificarPermisoEscritura = (request) => {
   const cookieValue = request.cookies.get("cookieInformacion")?.value;
   if (!cookieValue) {
     return {
@@ -73,15 +73,15 @@ function verificarPermisoEscritura(request) {
   }
 
   return { payload, idUsuario };
-}
+};
 
-function limpiarTexto(valor) {
+const limpiarTexto = (valor) => {
   if (typeof valor !== "string") return null;
   const trimmed = valor.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
+};
 
-function extraerRutaMedia(valor) {
+const extraerRutaMedia = (valor) => {
   if (!valor) return null;
   if (typeof valor === "string") {
     return limpiarTexto(valor);
@@ -90,9 +90,9 @@ function extraerRutaMedia(valor) {
     return null;
   }
   return null;
-}
+};
 
-async function leerDatosNoticia(request) {
+const leerDatosNoticia = async (request) => {
   const contentType = request.headers.get("content-type") || "";
 
   if (contentType.includes("multipart/form-data")) {
@@ -138,7 +138,7 @@ async function leerDatosNoticia(request) {
     urlVideo: extraerRutaMedia(body?.urlVideo ?? body?.url_video),
     video: extraerRutaMedia(body?.video),
   };
-}
+};
 
 export const GET = async () => {
   try {

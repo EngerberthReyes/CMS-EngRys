@@ -35,7 +35,6 @@ app.prepare().then(() => {
     }
   }
 
-  // Exponer broadcast globalmente para que las rutas /API/* puedan emitir eventos
   globalThis.__cmsWsBroadcast = broadcast;
 
   server.on("upgrade", (req, socket, head) => {

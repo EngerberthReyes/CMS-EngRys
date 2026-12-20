@@ -6,18 +6,18 @@ const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const MAIL_DESTINO =
   process.env.MAIL_TO || process.env.MAIL_USERNAME || "engerberthr73@gmail.com";
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function esCorreoValido(correo) {
+const esCorreoValido = (correo) => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
-}
+};
 
-function crearTransportadorGmail() {
+const crearTransportadorGmail = () => {
   const user = process.env.MAIL_USERNAME;
   const clientId = process.env.OAUTH_CLIENTID;
   const clientSecret = process.env.OAUTH_CLIENT_SECRET;
@@ -41,9 +41,9 @@ function crearTransportadorGmail() {
       ...(accessToken ? { accessToken } : {}),
     },
   });
-}
+};
 
-export async function POST(request) {
+export const POST = async (request) => {
   try {
     const body = await request.json();
     const nombre = typeof body?.nombre === "string" ? body.nombre.trim() : "";
@@ -126,4 +126,4 @@ export async function POST(request) {
       { status: 500 },
     );
   }
-}
+};

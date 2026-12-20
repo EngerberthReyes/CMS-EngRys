@@ -6,18 +6,18 @@ import { consultar } from "@/mysql/base-de-datos";
 
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function esCorreoValido(correo) {
+const esCorreoValido = (correo) => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
-}
+};
 
-function generarCodigoSeguro(longitud = 11) {
+const generarCodigoSeguro = (longitud = 11) => {
   const caracteres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   const bytes = crypto.randomBytes(longitud);
   let codigo = "";
@@ -25,9 +25,9 @@ function generarCodigoSeguro(longitud = 11) {
     codigo += caracteres[bytes[i] % caracteres.length];
   }
   return codigo;
-}
+};
 
-function crearTransportadorGmail() {
+const crearTransportadorGmail = () => {
   return nodemailer.createTransport({
     service: "gmail",
     auth: {
@@ -39,10 +39,10 @@ function crearTransportadorGmail() {
       accessToken: process.env.OAUTH_ACCESS_TOKEN,
     },
   });
-}
+};
 
 // POST: Verifica el correo, genera código en servidor (10 min) y envía email
-export async function POST(request) {
+export const POST = async (request) => {
   try {
     const body = await request.json();
     const correoElectronico =
@@ -128,10 +128,10 @@ export async function POST(request) {
       { status: 500 },
     );
   }
-}
+};
 
 // PUT: Valida código vigente y actualiza la contraseña en base de datos
-export async function PUT(request) {
+export const PUT = async (request) => {
   try {
     const body = await request.json();
     const email =
@@ -245,4 +245,4 @@ export async function PUT(request) {
       { status: 500 },
     );
   }
-}
+};

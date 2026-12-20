@@ -11,14 +11,14 @@ const TIPOS_PERMITIDOS = new Set([
   "video/mp4",
 ]);
 
-function sanitizarNombreArchivo(nombreOriginal) {
+const sanitizarNombreArchivo = (nombreOriginal) => {
   const base = path.basename(String(nombreOriginal || "archivo"));
   const limpio = base.replace(/[^a-zA-Z0-9._-]/g, "_");
   const unico = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
   return `${unico}-${limpio}`;
-}
+};
 
-async function guardarArchivosEnCarpeta(archivos, subcarpetaPublica) {
+const guardarArchivosEnCarpeta = async (archivos, subcarpetaPublica) => {
   const rutasGuardadas = [];
   if (!Array.isArray(archivos) || archivos.length === 0) {
     return rutasGuardadas;
@@ -54,7 +54,7 @@ async function guardarArchivosEnCarpeta(archivos, subcarpetaPublica) {
   }
 
   return rutasGuardadas;
-}
+};
 
 export const POST = async (request) => {
   try {

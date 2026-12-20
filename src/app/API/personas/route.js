@@ -10,14 +10,14 @@ const DB_VENEZUELA = process.env.DB_VENEZUELA_NAME || "venezuela";
 
 /* ───────────── utilidades ───────────── */
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function extraerInsertId(resultado) {
+const extraerInsertId = (resultado) => {
   if (resultado && typeof resultado === "object" && "insertId" in resultado) {
     return resultado.insertId;
   }
@@ -28,40 +28,40 @@ function extraerInsertId(resultado) {
     if (primero) return primero.insertId;
   }
   return null;
-}
+};
 
-function limpiarTexto(valor) {
+const limpiarTexto = (valor) => {
   return typeof valor === "string" ? valor.trim() : "";
-}
+};
 
-function limpiarDireccion(valor) {
+const limpiarDireccion = (valor) => {
   if (typeof valor !== "string") return "";
   return valor
     .replace(/[<>;():{}'"=]/g, "")
     .replace(/[^\w\sáéíóúÁÉÍÓÚñÑ.,#-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
+};
 
-function esVenezuela(pais) {
+const esVenezuela = (pais) => {
   return limpiarTexto(pais).toLowerCase() === "venezuela";
-}
+};
 
 /* ───────────── catálogos de ubicación (lectura) ─────────────
    Antes se usaba GROUP_CONCAT, que MySQL corta en 1024 caracteres
    (group_concat_max_len). Por eso solo llegaban unos pocos países/ciudades.
    Ahora cada nivel se consulta por separado y se devuelve como lista real. */
 
-async function listarPaises() {
+const listarPaises = async () => {
   return extraerFilas(
     await consultar(
       DB_WORLD,
       "SELECT id, name AS pais FROM countries ORDER BY name ASC;",
     ),
   );
-}
+};
 
-async function listarEstados(pais) {
+const listarEstados = async (pais) => {
   if (esVenezuela(pais)) {
     return extraerFilas(
       await consultar(
@@ -81,9 +81,9 @@ async function listarEstados(pais) {
       [pais],
     ),
   );
-}
+};
 
-async function listarCiudades(pais, estado) {
+const listarCiudades = async (pais, estado) => {
   if (esVenezuela(pais)) {
     return extraerFilas(
       await consultar(
@@ -109,9 +109,9 @@ async function listarCiudades(pais, estado) {
       [pais, estado],
     ),
   );
-}
+};
 
-async function listarMunicipios(estado) {
+const listarMunicipios = async (estado) => {
   return extraerFilas(
     await consultar(
       DB_VENEZUELA,
@@ -123,9 +123,9 @@ async function listarMunicipios(estado) {
       [estado],
     ),
   );
-}
+};
 
-async function listarParroquias(estado, municipio) {
+const listarParroquias = async (estado, municipio) => {
   return extraerFilas(
     await consultar(
       DB_VENEZUELA,
@@ -138,11 +138,11 @@ async function listarParroquias(estado, municipio) {
       [estado, municipio],
     ),
   );
-}
+};
 
 /* ───────────── escritura en CMS (obtener o insertar) ───────────── */
 
-async function obtenerOInsertarPais(nombre) {
+const obtenerOInsertarPais = async (nombre) => {
   const limpio = limpiarTexto(nombre) || "Venezuela";
   const existente = extraerFilas(
     await consultar(
@@ -157,9 +157,9 @@ async function obtenerOInsertarPais(nombre) {
       limpio,
     ]),
   );
-}
+};
 
-async function obtenerOInsertarEstado(idPais, nombre) {
+const obtenerOInsertarEstado = async (idPais, nombre) => {
   const limpio = limpiarTexto(nombre) || "No especificado";
   const existente = extraerFilas(
     await consultar(
@@ -176,9 +176,9 @@ async function obtenerOInsertarEstado(idPais, nombre) {
       [idPais, limpio],
     ),
   );
-}
+};
 
-async function obtenerOInsertarCiudad(idEstado, nombre) {
+const obtenerOInsertarCiudad = async (idEstado, nombre) => {
   const limpio = limpiarTexto(nombre) || "No especificada";
   const existente = extraerFilas(
     await consultar(
@@ -195,9 +195,9 @@ async function obtenerOInsertarCiudad(idEstado, nombre) {
       [idEstado, limpio],
     ),
   );
-}
+};
 
-async function obtenerOInsertarMunicipio(idCiudad, nombre) {
+const obtenerOInsertarMunicipio = async (idCiudad, nombre) => {
   const limpio = limpiarTexto(nombre) || "No especificado";
   const existente = extraerFilas(
     await consultar(
@@ -214,9 +214,9 @@ async function obtenerOInsertarMunicipio(idCiudad, nombre) {
       [idCiudad, limpio],
     ),
   );
-}
+};
 
-async function obtenerOInsertarParroquia(idMunicipio, nombre) {
+const obtenerOInsertarParroquia = async (idMunicipio, nombre) => {
   const limpio = limpiarTexto(nombre) || "No especificada";
   const existente = extraerFilas(
     await consultar(
@@ -233,9 +233,9 @@ async function obtenerOInsertarParroquia(idMunicipio, nombre) {
       [idMunicipio, limpio],
     ),
   );
-}
+};
 
-async function obtenerOInsertarCodigoPostal(idParroquia, codigo) {
+const obtenerOInsertarCodigoPostal = async (idParroquia, codigo) => {
   // El formulario envía "1000 - Distrito Capital": solo interesa el número.
   const digitos = String(codigo ?? "").match(/\d+/)?.[0];
   const numero = digitos ? Number(digitos) : null;
@@ -255,9 +255,9 @@ async function obtenerOInsertarCodigoPostal(idParroquia, codigo) {
       [idParroquia, numero],
     ),
   );
-}
+};
 
-async function resolverIdCatalogo(tabla, columnaId, preferidos = []) {
+const resolverIdCatalogo = async (tabla, columnaId, preferidos = []) => {
   const filas = extraerFilas(
     await consultar(
       DB_CMS,
@@ -270,7 +270,7 @@ async function resolverIdCatalogo(tabla, columnaId, preferidos = []) {
     if (encontrada) return Number(encontrada[columnaId]);
   }
   return Number(filas[0][columnaId]);
-}
+};
 
 /* ───────────── GET ─────────────
    /API/personas                                   → personas (cédula/correo) + países

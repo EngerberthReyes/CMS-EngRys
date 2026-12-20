@@ -9,14 +9,14 @@ const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const TAMANO_MAXIMO_BYTES = 5 * 1024 * 1024; // 5 MB
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function emitirEventoWs(payload) {
+const emitirEventoWs = (payload) => {
   if (typeof globalThis.__cmsWsBroadcast === "function") {
     try {
       globalThis.__cmsWsBroadcast(payload);
@@ -24,11 +24,11 @@ function emitirEventoWs(payload) {
       console.error("Error al emitir evento WebSocket de perfil:", err);
     }
   }
-}
+};
 
 // Detecta el tipo real mirando los primeros bytes del archivo (no confía en
 // el nombre ni en el tipo que declara el navegador).
-function detectarImagen(bytes) {
+const detectarImagen = (bytes) => {
   const b = Buffer.from(bytes);
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
     return "jpg";
@@ -52,9 +52,9 @@ function detectarImagen(bytes) {
     return "webp";
   }
   return null;
-}
+};
 
-function leerSesion(request) {
+const leerSesion = (request) => {
   const cookieValue = request.cookies.get("cookieInformacion")?.value;
   if (!cookieValue) {
     return {
@@ -74,7 +74,7 @@ function leerSesion(request) {
       ),
     };
   }
-}
+};
 
 export const GET = async (request) => {
   try {

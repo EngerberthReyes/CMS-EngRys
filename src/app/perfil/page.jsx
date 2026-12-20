@@ -48,7 +48,7 @@ const CAMPOS_PERFIL = {
   tiktok: "Perfil de TikTok",
 };
 
-function normalizarSrcFotoPerfil(valor) {
+const normalizarSrcFotoPerfil = (valor) => {
   if (typeof valor !== "string" || !valor.trim()) {
     return "/Imagenes/epigrafe73.png";
   }
@@ -69,18 +69,18 @@ function normalizarSrcFotoPerfil(valor) {
       idx === 0 ? segmento : encodeURIComponent(segmento),
     )
     .join("/");
-}
+};
 
-function agregarCacheBuster(url, version) {
+const agregarCacheBuster = (url, version) => {
   if (!url || typeof url !== "string") return "/Imagenes/epigrafe73.png";
   if (url.startsWith("data:image/") || !version || version <= 0) {
     return url;
   }
   const separador = url.includes("?") ? "&" : "?";
   return `${url}${separador}v=${version}`;
-}
+};
 
-function extraerObjetoUsuario(data) {
+const extraerObjetoUsuario = (data) => {
   if (!data || typeof data !== "object") return null;
   if (data.usuario && typeof data.usuario === "object") return data.usuario;
   if (data.sesionUsuario && typeof data.sesionUsuario === "object") {
@@ -88,9 +88,9 @@ function extraerObjetoUsuario(data) {
   }
   if (data.datos && typeof data.datos === "object") return data.datos;
   return data;
-}
+};
 
-function obtenerNombreCompletoUsuario(u) {
+const obtenerNombreCompletoUsuario = (u) => {
   if (!u || typeof u !== "object") return "";
   const directo =
     u.nombreCompletoUsuario ??
@@ -104,9 +104,9 @@ function obtenerNombreCompletoUsuario(u) {
   }
   const combinado = `${u.nombre ?? ""} ${u.apellido ?? ""}`.trim();
   return combinado;
-}
+};
 
-function obtenerCorreoUsuario(u) {
+const obtenerCorreoUsuario = (u) => {
   if (!u || typeof u !== "object") return "";
   return (
     u.correoElectronicoDeUsuario ??
@@ -115,17 +115,17 @@ function obtenerCorreoUsuario(u) {
     u.email ??
     ""
   );
-}
+};
 
-function normalizarUrlExterna(url) {
+const normalizarUrlExterna = (url) => {
   if (typeof url !== "string") return "#";
   const limpia = url.trim();
   if (!limpia) return "#";
   if (/^https?:\/\//i.test(limpia)) return limpia;
   return `https://${limpia}`;
-}
+};
 
-function extraerTextoDescripcion(data) {
+const extraerTextoDescripcion = (data) => {
   if (!data) return "";
   if (typeof data === "string") return data;
   if (typeof data === "object") {
@@ -146,16 +146,16 @@ function extraerTextoDescripcion(data) {
     }
   }
   return "";
-}
+};
 
-function obtenerMensajeError(error, respaldo) {
+const obtenerMensajeError = (error, respaldo) => {
   return (
     error?.response?.data?.error ||
     error?.response?.data?.message ||
     error?.message ||
     respaldo
   );
-}
+};
 
 const Perfil = () => {
   const { register, handleSubmit, reset } = useForm({
@@ -252,7 +252,7 @@ const Perfil = () => {
 
   const obtenerPerfil = useCallback(async () => {
     try {
-      const respuesta = await axios.get("../API/cookiesActualizar");
+      const respuesta = await axios.get("/API/cookiesActualizar");
       const rawUsuario = extraerObjetoUsuario(respuesta.data);
       if (rawUsuario) {
         const nombreFull = obtenerNombreCompletoUsuario(rawUsuario);
@@ -284,7 +284,7 @@ const Perfil = () => {
 
   const obtenerDescripcionPersonal = useCallback(async () => {
     try {
-      const obtenerDescripcion = await axios.get("../API/descripcionBD");
+      const obtenerDescripcion = await axios.get("/API/descripcionBD");
       const texto = extraerTextoDescripcion(obtenerDescripcion.data);
       setDescripcionPerfilModificacion({ descripcion_personal: texto });
     } catch (error) {
@@ -313,7 +313,7 @@ const Perfil = () => {
       setGuardandoDescripcion(true);
       const textoActual =
         descripcionPerfilModificacion?.descripcion_personal ?? "";
-      const respuestaDescripcion = await axios.put("../API/descripcionBD", {
+      const respuestaDescripcion = await axios.put("/API/descripcionBD", {
         descripcionPerfilModificacion: textoActual,
         descripcion_personal: textoActual,
         descripcion: textoActual,
@@ -352,7 +352,7 @@ const Perfil = () => {
       formData.set("archivo", archivo);
       formData.set("correoElectronico", correoActual);
 
-      const respuesta = await axios.put("../API/perfil", formData, {
+      const respuesta = await axios.put("/API/perfil", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
@@ -369,7 +369,7 @@ const Perfil = () => {
         );
       }
 
-      await axios.post("../API/cookiesActualizar", { correoElectronico });
+      await axios.post("/API/cookiesActualizar", { correoElectronico });
       setVersionFoto((prev) => prev + 1);
       setFotoDePerfilCambio((prev) => !prev);
       setMensajeEstado({
@@ -520,12 +520,12 @@ const Perfil = () => {
     overflowWrap: "anywhere",
   };
 
-  function formatearFechaNacimiento(valor) {
+  const formatearFechaNacimiento = (valor) => {
     const coincidencia = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor ?? ""));
     if (!coincidencia) return valor ?? "";
     const [, anio, mes, dia] = coincidencia;
     return `${dia}-${MESES_PERFIL[Number(mes) - 1] ?? mes}-${anio}`;
-  }
+  };
 
   const estilosInputEdicion = {
     width: "100%",
@@ -684,14 +684,7 @@ const Perfil = () => {
                       alt={altAvatar}
                       unoptimized
                     />
-                    <section className={stylesPerfil.botonIcono}>
-                      <Image
-                        className={stylesPerfil.icono_edit}
-                        width={20}
-                        height={20}
-                        src={iconoEditar}
-                        alt="Cambiar Foto de Perfil"
-                      />
+                    <section>
                       <input
                         id="cambiarImagen"
                         className={stylesPerfil.inputFile}
@@ -726,17 +719,20 @@ const Perfil = () => {
                             })
                           }
                         />
-
-                        <button
-                          type="button"
-                          disabled={guardandoDescripcion}
-                          className={stylesPerfil.botonCancelar}
-                          style={estilosBotonCancelar}
-                          onClick={() => setEditorDescripcionPerfil(false)}
-                        >
-                          Cancelar
-                        </button>
                         <section style={estilosFilaAcciones}>
+                          <button
+                            type="button"
+                            disabled={guardandoDescripcion}
+                            className={stylesPerfil.botonCancelar}
+                            style={{
+                              position: "static",
+                              fontSize: "inherit",
+                              zIndex: "0",
+                            }}
+                            onClick={() => setEditorDescripcionPerfil(false)}
+                          >
+                            Cancelar
+                          </button>
                           <button
                             type="button"
                             disabled={guardandoDescripcion}
@@ -812,11 +808,6 @@ const Perfil = () => {
                           <section
                             key={iterador}
                             className={stylesPerfil.seccionElemento}
-                            style={{
-                              alignItems: editandoEsteCampo
-                                ? "flex-start"
-                                : "center",
-                            }}
                           >
                             <h2 className={stylesPerfil.tituloSeccionFlex}>
                               {titulo}:

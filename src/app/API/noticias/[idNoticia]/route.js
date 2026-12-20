@@ -5,14 +5,14 @@ import { consultar } from "@/mysql/base-de-datos";
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function extraerMeta(resultado) {
+const extraerMeta = (resultado) => {
   if (
     Array.isArray(resultado) &&
     resultado[0] &&
@@ -21,9 +21,9 @@ function extraerMeta(resultado) {
     return resultado[0];
   }
   return resultado && typeof resultado === "object" ? resultado : {};
-}
+};
 
-function emitirEventoWs(payload) {
+const emitirEventoWs = (payload) => {
   if (typeof globalThis.__cmsWsBroadcast === "function") {
     try {
       globalThis.__cmsWsBroadcast(payload);
@@ -31,7 +31,7 @@ function emitirEventoWs(payload) {
       console.error("Error al emitir evento WebSocket noticia_eliminada:", err);
     }
   }
-}
+};
 
 export const DELETE = async (request, context) => {
   try {

@@ -15,7 +15,7 @@ import { useCmsSocket } from "@/hooks/useCmsSocket";
 
 const fetcher = (url) => axios.get(url).then((res) => res.data);
 
-function formatearPrimerNombreYApellido(item, nombreRespaldo = "") {
+const formatearPrimerNombreYApellido = (item, nombreRespaldo = "") => {
   const rawNombre =
     typeof item?.nombre === "string" && item.nombre.trim()
       ? item.nombre.trim()
@@ -62,9 +62,9 @@ function formatearPrimerNombreYApellido(item, nombreRespaldo = "") {
     return `${partes[0]} ${partes[2]}`;
   }
   return `${partes[0]} ${partes[1]}`;
-}
+};
 
-function normalizarFoto(valor, version = 0) {
+const normalizarFoto = (valor, version = 0) => {
   if (typeof valor !== "string" || !valor.trim()) {
     return "/Imagenes/epigrafe73.png";
   }
@@ -86,7 +86,7 @@ function normalizarFoto(valor, version = 0) {
     .join("/");
 
   return version > 0 ? `${codificada}?v=${version}` : codificada;
-}
+};
 
 const extraerMediaDesdeRutas = (rutas, urlsExternas, youtubeUrls) => {
   const listaRutas = Array.isArray(rutas)

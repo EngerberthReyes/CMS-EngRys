@@ -7,14 +7,14 @@ const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const THIRTY_DAYS_IN_SECONDS = 60 * 60 * 24 * 30;
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function obtenerCookieYPayload(request) {
+const obtenerCookieYPayload = (request) => {
   const cookieValue = request.cookies.get("cookieInformacion")?.value;
   if (!cookieValue) {
     return {
@@ -36,7 +36,7 @@ function obtenerCookieYPayload(request) {
       ),
     };
   }
-}
+};
 
 export const GET = async (request) => {
   try {

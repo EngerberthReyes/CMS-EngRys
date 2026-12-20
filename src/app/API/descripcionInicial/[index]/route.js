@@ -5,7 +5,7 @@ import { consultar } from "@/mysql/base-de-datos";
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
-function verificarCookie(request) {
+const verificarCookie = (request) => {
   const token = request.cookies.get("cookieInformacion")?.value;
 
   if (!token) {
@@ -24,20 +24,20 @@ function verificarCookie(request) {
       status: 401,
     };
   }
-}
+};
 
-function esRolAdministrador(payload) {
+const esRolAdministrador = (payload) => {
   const rol = Number(payload?.idRol ?? payload?.id_rol);
   return !Number.isNaN(rol) && rol !== 2 && rol !== 3;
-}
+};
 
-function parsearIndex(rawIndex) {
+const parsearIndex = (rawIndex) => {
   const idOption = Number(rawIndex);
   if (!Number.isInteger(idOption) || idOption <= 0) {
     return null;
   }
   return idOption;
-}
+};
 
 export const GET = async (_request, context) => {
   try {

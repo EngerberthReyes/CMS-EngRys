@@ -28,14 +28,14 @@ const COLUMNAS_REDES = new Set([
   "sitio_web",
 ]);
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function extraerInsertId(resultado) {
+const extraerInsertId = (resultado) => {
   if (resultado && typeof resultado === "object" && "insertId" in resultado) {
     return resultado.insertId;
   }
@@ -46,18 +46,18 @@ function extraerInsertId(resultado) {
     if (primero) return primero.insertId;
   }
   return null;
-}
+};
 
-function limpiarTexto(valor) {
+const limpiarTexto = (valor) => {
   return typeof valor === "string" ? valor.trim() : String(valor ?? "").trim();
-}
+};
 
-function sinEtiquetas(valor) {
+const sinEtiquetas = (valor) => {
   return typeof valor === "string" ? valor.replace(/<[^>]*>/g, "").trim() : "";
-}
+};
 
 // Si el nombre completo cambió, intenta conservar la parte que no se editó
-function repartirNombre(nuevoCompleto, nombreActual, apellidoActual) {
+const repartirNombre = (nuevoCompleto, nombreActual, apellidoActual) => {
   const completo = nuevoCompleto.trim().replace(/\s+/g, " ");
   const nombre = (nombreActual || "").trim();
   const apellido = (apellidoActual || "").trim();
@@ -76,7 +76,7 @@ function repartirNombre(nuevoCompleto, nombreActual, apellidoActual) {
   }
   const partes = completo.split(" ");
   return { nombre: partes[0], apellido: partes.slice(1).join(" ") };
-}
+};
 
 export const PUT = async (request) => {
   try {

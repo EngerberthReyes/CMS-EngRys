@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export function useCmsSocket(onMessage) {
+export const useCmsSocket = (onMessage) => {
   const callbackRef = useRef(onMessage);
 
   useEffect(() => {
@@ -69,4 +69,4 @@ export function useCmsSocket(onMessage) {
       socket = null;
     };
   }, []);
-}
+};

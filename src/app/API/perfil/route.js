@@ -15,19 +15,19 @@ const TIPOS_IMAGEN_PERMITIDOS = new Set([
   "image/gif",
 ]);
 
-function extraerFilas(resultado) {
+const extraerFilas = (resultado) => {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-}
+};
 
-function sanitizarNombreArchivo(nombreOriginal) {
+const sanitizarNombreArchivo = (nombreOriginal) => {
   const base = path.basename(String(nombreOriginal || "perfil.jpg"));
   const limpio = base.replace(/[^a-zA-Z0-9._-]/g, "_");
   const sufijo = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
   return `${sufijo}-${limpio}`;
-}
+};
 
 export const GET = async (request) => {
   try {

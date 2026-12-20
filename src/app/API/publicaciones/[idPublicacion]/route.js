@@ -9,7 +9,7 @@ const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const ROL_USUARIO_NORMAL = 2; // puede eliminar solo sus propias publicaciones
 const ROL_SIN_PERMISO = 3; // no puede eliminar
 
-function extraerMeta(resultado) {
+const extraerMeta = (resultado) => {
   if (Array.isArray(resultado)) {
     const primero = resultado.find(
       (item) => item && typeof item === "object" && !Array.isArray(item),
@@ -17,12 +17,12 @@ function extraerMeta(resultado) {
     return primero || {};
   }
   return resultado && typeof resultado === "object" ? resultado : {};
-}
+};
 
-function parsearId(valor) {
+const parsearId = (valor) => {
   const numero = Number(valor);
   return Number.isInteger(numero) && numero > 0 ? numero : null;
-}
+};
 
 export const DELETE = async (request, context) => {
   try {
