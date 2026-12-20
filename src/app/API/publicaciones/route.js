@@ -5,6 +5,10 @@ import { consultar } from "@/mysql/base-de-datos";
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
+// Roles (ajusta los números si tu tabla `roles` es distinta)
+const ROL_USUARIO_NORMAL = 2; // puede publicar
+const ROL_SIN_PERMISO = 3; // no puede publicar
+
 function extraerFilas(resultado) {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
@@ -60,8 +64,11 @@ function verificarPermisoEscritura(request) {
 
   const idUsuario = payload?.idPersona ?? payload?.id_persona ?? null;
   const rol = Number(payload?.idRol ?? payload?.id_rol);
+
+  // Pueden publicar: administradores (rol 1 u otros) y usuarios normales (rol 2).
+  // No pueden: el rol 3 o una sesión sin rol válido.
   const puedeEscribir =
-    Boolean(idUsuario) && !Number.isNaN(rol) && rol !== 2 && rol !== 3;
+    Boolean(idUsuario) && !Number.isNaN(rol) && rol !== ROL_SIN_PERMISO;
 
   if (!puedeEscribir) {
     return {
@@ -72,7 +79,12 @@ function verificarPermisoEscritura(request) {
     };
   }
 
-  return { payload, idUsuario };
+  return {
+    payload,
+    idUsuario,
+    rol,
+    esUsuarioNormal: rol === ROL_USUARIO_NORMAL,
+  };
 }
 
 function limpiarTexto(valor) {
@@ -183,13 +195,18 @@ export const POST = async (request) => {
     const { descripcionPublicacion, fecha, enlace, imagen, urlVideo, video } =
       await leerDatosPublicacion(request);
 
-    if (!descripcionPublicacion) {
+    const tieneMedia = Boolean(imagen || urlVideo || video || enlace);
+    if (!descripcionPublicacion && !tieneMedia) {
       return NextResponse.json(
-        { error: "La descripción de la publicación es obligatoria." },
+        {
+          error:
+            "Debes escribir una descripción o adjuntar una imagen, video o enlace.",
+        },
         { status: 400 },
       );
     }
 
+    const descripcionFinal = descripcionPublicacion ?? "";
     const fechaFinal = fecha || new Date().toISOString().slice(0, 10);
 
     const sqlInsert = `
@@ -207,7 +224,7 @@ export const POST = async (request) => {
 
     const rawInsert = await consultar(DB_CMS, sqlInsert, [
       idUsuario,
-      descripcionPublicacion,
+      descripcionFinal,
       fechaFinal,
       enlace,
       imagen,
@@ -228,7 +245,7 @@ export const POST = async (request) => {
     const publicacionCreada = {
       id_publicacion: idPublicacion,
       id_persona: idUsuario,
-      descripcion_publicacion: descripcionPublicacion,
+      descripcion_publicacion: descripcionFinal,
       fecha: fechaFinal,
       enlace,
       imagen,

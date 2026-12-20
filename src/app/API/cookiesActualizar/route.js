@@ -52,7 +52,10 @@ function formatearNombreCorto(fila, payloadPrevio = {}) {
   return `${partes[0]} ${partes[1]}`;
 }
 
-async function refrescarSesionPorCorreo(request, correoSolicitado = null) {
+// SEGURIDAD: la sesión se renueva SIEMPRE para el usuario del token (por id),
+// nunca para un correo que llegue en el cuerpo de la petición. Antes, cualquier
+// usuario con sesión podía pedir un token de otra persona enviando su correo.
+async function refrescarSesion(request) {
   const cookieValue = request.cookies.get("cookieInformacion")?.value;
   if (!cookieValue) {
     return {
@@ -75,16 +78,11 @@ async function refrescarSesionPorCorreo(request, correoSolicitado = null) {
     };
   }
 
-  const correo =
-    correoSolicitado ||
-    payload?.correoElectronicoDeUsuario ||
-    payload?.correo_electronico ||
-    null;
-
-  if (!correo) {
+  const idToken = payload?.idPersona ?? payload?.id_persona ?? null;
+  if (!idToken) {
     return {
       error: NextResponse.json(
-        { error: "El token no contiene correo electrónico." },
+        { error: "Token sin identificador de usuario." },
         { status: 401 },
       ),
     };
@@ -101,7 +99,7 @@ async function refrescarSesionPorCorreo(request, correoSolicitado = null) {
       p.apellido,
       p.cedula,
       p.fotoPerfil,
-      p.fecha_nacimiento,
+      DATE_FORMAT(p.fecha_nacimiento, '%Y-%m-%d') AS fecha_nacimiento,
       p.correo_electronico,
       p.facebook,
       p.instagram,
@@ -124,11 +122,11 @@ async function refrescarSesionPorCorreo(request, correoSolicitado = null) {
     LEFT JOIN ciudades AS ci ON mu.id_ciudad = ci.id_ciudad
     LEFT JOIN estados AS es ON ci.id_estado = es.id_estado
     LEFT JOIN paises AS pi ON es.id_pais = pi.id_pais
-    WHERE p.correo_electronico = ?
+    WHERE p.id_persona = ?
     LIMIT 1;
   `;
 
-  const rawPerfil = await consultar(DB_CMS, consultaPerfil, [correo]);
+  const rawPerfil = await consultar(DB_CMS, consultaPerfil, [idToken]);
   const filas = extraerFilas(rawPerfil);
 
   if (filas.length === 0) {
@@ -163,7 +161,8 @@ async function refrescarSesionPorCorreo(request, correoSolicitado = null) {
       perfilActual.correo_electronico ??
       datosLimpios.correoElectronicoDeUsuario ??
       "",
-    correo_electronico: perfilActual.correo_electronico ?? correo,
+    correo_electronico:
+      perfilActual.correo_electronico ?? datosLimpios.correo_electronico ?? "",
     fotoPerfil: perfilActual.fotoPerfil ?? datosLimpios.fotoPerfil ?? null,
     fechaNacimiento:
       perfilActual.fecha_nacimiento ?? datosLimpios.fechaNacimiento ?? "",
@@ -213,7 +212,7 @@ async function refrescarSesionPorCorreo(request, correoSolicitado = null) {
 
 export const GET = async (request) => {
   try {
-    const { error, response } = await refrescarSesionPorCorreo(request);
+    const { error, response } = await refrescarSesion(request);
     if (error) return error;
     return response;
   } catch (err) {
@@ -225,15 +224,10 @@ export const GET = async (request) => {
   }
 };
 
+// El POST se conserva por compatibilidad, pero ignora el correo del cuerpo.
 export const POST = async (request) => {
   try {
-    const body = await request.json().catch(() => ({}));
-    const correoSolicitado =
-      body?.correoElectronico || body?.correo_electronico || null;
-    const { error, response } = await refrescarSesionPorCorreo(
-      request,
-      correoSolicitado,
-    );
+    const { error, response } = await refrescarSesion(request);
     if (error) return error;
     return response;
   } catch (err) {

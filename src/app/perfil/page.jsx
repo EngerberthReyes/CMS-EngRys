@@ -11,6 +11,21 @@ import { useRouter } from "next/navigation";
 import Details from "@/componentes/DetallesGenerales/Details";
 import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 
+const MESES_PERFIL = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
 const CAMPOS_PERFIL = {
   nombreCompletoUsuario: "Nombre Completo",
   cedula: "Cédula",
@@ -426,48 +441,23 @@ const Perfil = () => {
       const direccionCompleta =
         description || direccionActualizada || usuario?.direccionCompleta || "";
 
-      const elementosAEnviar = {
-        ...usuario,
-        ...datos,
-        direccionCompleta,
-      };
+      await axios.put("/API/cookiesHaciaBD", { ...datos, direccionCompleta });
 
-      const respuesta = await axios.put(
-        "../API/cookiesActualizarUsuario",
-        elementosAEnviar,
-      );
+      const respuesta = await axios.get("/API/cookiesActualizar");
       const rawUsuario = extraerObjetoUsuario(respuesta.data);
 
       if (rawUsuario) {
-        await axios.put("../API/cookiesHaciaBD", {
-          ...rawUsuario,
-          ...datos,
-          direccionCompleta,
-        });
-
-        const nombreFull = obtenerNombreCompletoUsuario({
-          ...rawUsuario,
-          ...datos,
-        });
-        const correoFull = obtenerCorreoUsuario({ ...rawUsuario, ...datos });
         const fotoFull = rawUsuario.fotoPerfil || rawUsuario.foto_perfil || "";
         const dirFull =
-          datos.direccionCompleta ??
-          rawUsuario.direccionCompleta ??
-          rawUsuario.direccion_completa ??
-          direccionCompleta;
+          rawUsuario.direccionCompleta || rawUsuario.direccion_completa || "";
 
-        const usuarioNormalizado = {
-          ...usuario,
+        setUsuario({
           ...rawUsuario,
-          ...datos,
-          nombreCompletoUsuario: nombreFull,
-          correoElectronicoDeUsuario: correoFull,
+          nombreCompletoUsuario: obtenerNombreCompletoUsuario(rawUsuario),
+          correoElectronicoDeUsuario: obtenerCorreoUsuario(rawUsuario),
           fotoPerfil: fotoFull,
           direccionCompleta: dirFull,
-        };
-
-        setUsuario(usuarioNormalizado);
+        });
         setImagen(fotoFull);
         setDireccionActualizada(dirFull);
         setEditorDescripcionPerfil(false);
@@ -493,7 +483,7 @@ const Perfil = () => {
 
   const cerrarPerfil = async () => {
     try {
-      await axios.get("../API/cerrarPerfil");
+      await axios.get("/API/cerrarPerfil");
       setUsuario(null);
     } catch (error) {
       console.error("Error al cerrar sesión:", error);
@@ -529,6 +519,13 @@ const Perfil = () => {
     wordBreak: "break-word",
     overflowWrap: "anywhere",
   };
+
+  function formatearFechaNacimiento(valor) {
+    const coincidencia = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor ?? ""));
+    if (!coincidencia) return valor ?? "";
+    const [, anio, mes, dia] = coincidencia;
+    return `${dia}-${MESES_PERFIL[Number(mes) - 1] ?? mes}-${anio}`;
+  }
 
   const estilosInputEdicion = {
     width: "100%",
@@ -921,7 +918,9 @@ const Perfil = () => {
                                 {iterador === "fechaNacimiento" &&
                                   (editandoEsteCampo ? (
                                     <input
-                                      defaultValue={valorCampo}
+                                      defaultValue={formatearFechaNacimiento(
+                                        valorCampo,
+                                      )}
                                       {...register(iterador)}
                                       max={fechaActual}
                                       className={stylesPerfil.inputClave}
@@ -930,7 +929,7 @@ const Perfil = () => {
                                     />
                                   ) : (
                                     <p style={estilosTextoLectura}>
-                                      {valorCampo}
+                                      {formatearFechaNacimiento(valorCampo)}
                                     </p>
                                   ))}
 

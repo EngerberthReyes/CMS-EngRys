@@ -65,6 +65,21 @@ const PARROQUIAS_RESPALDO_VE = {
   Iribarren: ["Catedral", "Concepción", "Juan de Villegas", "Santa Rosa"],
 };
 
+const MESES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
 const OjoAbierto = () => (
   <svg
     width="20"
@@ -124,6 +139,9 @@ const Registro = () => {
   });
 
   const [fechaActual, setFechaActual] = useState("");
+  const [diaNac, setDiaNac] = useState("");
+  const [mesNac, setMesNac] = useState("");
+  const [anioNac, setAnioNac] = useState("");
   const [pasoFormulario, setPasoFormulario] = useState(1);
   const [mostrarClave, setMostrarClave] = useState(false);
   const [mostrarSegundaClave, setMostrarSegundaClave] = useState(false);
@@ -253,6 +271,31 @@ const Registro = () => {
     const fechaHoy = new Date().toISOString().split("T")[0];
     setFechaActual(fechaHoy);
   }, []);
+
+  // Fecha de nacimiento en tres listas (día - mes - año) → se guarda como AAAA-MM-DD
+  const anioActual = new Date().getFullYear();
+  const aniosNacimiento = Array.from({ length: 120 }, (_, i) => anioActual - i);
+  const diasEnMes =
+    mesNac !== ""
+      ? new Date(Number(anioNac) || 2000, Number(mesNac), 0).getDate()
+      : 31;
+  const diasNacimiento = Array.from({ length: diasEnMes }, (_, i) => i + 1);
+
+  useEffect(() => {
+    if (diaNac !== "" && Number(diaNac) > diasEnMes) {
+      setDiaNac("");
+      return;
+    }
+    if (diaNac !== "" && mesNac !== "" && anioNac !== "") {
+      const mm = String(mesNac).padStart(2, "0");
+      const dd = String(diaNac).padStart(2, "0");
+      setValue("nacimiento", `${anioNac}-${mm}-${dd}`, {
+        shouldValidate: true,
+      });
+    } else {
+      setValue("nacimiento", "", { shouldValidate: false });
+    }
+  }, [diaNac, mesNac, anioNac, diasEnMes, setValue]);
 
   // Obtener cédulas, correos y la lista completa de países desde /API/personas
   useEffect(() => {
@@ -715,7 +758,10 @@ const Registro = () => {
               )}
             </section>
 
-            <section className={stylesRegistro.filaDoble}>
+            <section
+              className={stylesRegistro.filaDoble}
+              style={{ gridTemplateColumns: "1fr" }}
+            >
               <section className={stylesRegistro.grupoCampo}>
                 <label className={stylesRegistro.label}>Sexo</label>
                 <section
@@ -758,16 +804,66 @@ const Registro = () => {
               </section>
 
               <section className={stylesRegistro.grupoCampo}>
-                <label htmlFor="nacimiento" className={stylesRegistro.label}>
+                <label htmlFor="diaNacimiento" className={stylesRegistro.label}>
                   Fecha de Nacimiento
                 </label>
+                <section
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "0.8fr 1.5fr 1fr",
+                    gap: "0.5rem",
+                    width: "100%",
+                  }}
+                >
+                  <select
+                    id="diaNacimiento"
+                    aria-label="Día"
+                    className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                    value={diaNac}
+                    onChange={(e) => setDiaNac(e.target.value)}
+                  >
+                    <option value="">Día</option>
+                    {diasNacimiento.map((d) => (
+                      <option key={d} value={d}>
+                        {String(d).padStart(2, "0")}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Mes"
+                    className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                    value={mesNac}
+                    onChange={(e) => setMesNac(e.target.value)}
+                  >
+                    <option value="">Mes</option>
+                    {MESES.map((nombreMes, i) => (
+                      <option key={nombreMes} value={i + 1}>
+                        {nombreMes}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Año"
+                    className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                    value={anioNac}
+                    onChange={(e) => setAnioNac(e.target.value)}
+                  >
+                    <option value="">Año</option>
+                    {aniosNacimiento.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </section>
                 <input
-                  id="nacimiento"
-                  className={stylesRegistro.input_texto}
-                  type="date"
-                  max={fechaActual}
+                  type="hidden"
                   {...register("nacimiento", {
                     required: "Introduzca su fecha de nacimiento",
+                    validate: (valor) =>
+                      !valor ||
+                      valor <= fechaActual ||
+                      "La fecha no puede ser futura",
                   })}
                 />
                 {errors.nacimiento && (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { hash } from "bcryptjs";
+import crypto from "crypto";
 import { consultar } from "@/mysql/base-de-datos";
 
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
@@ -16,16 +17,37 @@ function esCorreoValido(correo) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
 }
 
+function generarCodigoSeguro(longitud = 11) {
+  const caracteres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const bytes = crypto.randomBytes(longitud);
+  let codigo = "";
+  for (let i = 0; i < longitud; i++) {
+    codigo += caracteres[bytes[i] % caracteres.length];
+  }
+  return codigo;
+}
+
+function crearTransportadorGmail() {
+  return nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      type: "OAuth2",
+      user: process.env.MAIL_USERNAME,
+      clientId: process.env.OAUTH_CLIENTID,
+      clientSecret: process.env.OAUTH_CLIENT_SECRET,
+      refreshToken: process.env.OAUTH_REFRESH_TOKEN,
+      accessToken: process.env.OAUTH_ACCESS_TOKEN,
+    },
+  });
+}
+
+// POST: Verifica el correo, genera código en servidor (10 min) y envía email
 export async function POST(request) {
   try {
     const body = await request.json();
     const correoElectronico =
       typeof body?.correoElectronico === "string"
-        ? body.correoElectronico.trim()
-        : "";
-    const codigo =
-      body?.codigo !== undefined && body?.codigo !== null
-        ? String(body.codigo).trim()
+        ? body.correoElectronico.trim().toLowerCase()
         : "";
 
     if (!correoElectronico || !esCorreoValido(correoElectronico)) {
@@ -35,25 +57,18 @@ export async function POST(request) {
       );
     }
 
-    if (!codigo) {
-      return NextResponse.json(
-        { error: "Falta el código de recuperación." },
-        { status: 400 },
-      );
-    }
+    const filasUsuario = extraerFilas(
+      await consultar(
+        DB_CMS,
+        `SELECT id_persona, nombre, correo_electronico
+         FROM personas
+         WHERE LOWER(correo_electronico) = ?
+         LIMIT 1;`,
+        [correoElectronico],
+      ),
+    );
 
-    const datosUsuario = `
-      SELECT id_persona, nombre, correo_electronico
-      FROM personas
-      WHERE correo_electronico = ?
-      LIMIT 1;
-    `;
-    const rawUsuario = await consultar(DB_CMS, datosUsuario, [
-      correoElectronico,
-    ]);
-    const resultadoFiltrado = extraerFilas(rawUsuario);
-
-    if (resultadoFiltrado.length === 0) {
+    if (filasUsuario.length === 0) {
       return NextResponse.json(
         {
           error: "No existe una cuenta registrada con ese correo electrónico.",
@@ -62,33 +77,44 @@ export async function POST(request) {
       );
     }
 
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        type: "OAuth2",
-        user: process.env.MAIL_USERNAME,
-        pass: process.env.MAIL_PASSWORD,
-        clientId: process.env.OAUTH_CLIENTID,
-        clientSecret: process.env.OAUTH_CLIENT_SECRET,
-        refreshToken: process.env.OAUTH_REFRESH_TOKEN,
-        accessToken: process.env.OAUTH_ACCESS_TOKEN,
-      },
-    });
+    const usuario = filasUsuario[0];
+    const codigo = generarCodigoSeguro(11);
+    const expiraEn = new Date(Date.now() + 10 * 60 * 1000); // 10 minutos
 
-    const optionsEmail = {
+    // Invalida códigos previos sin usar del mismo usuario
+    await consultar(
+      DB_CMS,
+      `UPDATE codigos_recuperacion
+       SET usado = 1
+       WHERE id_persona = ? AND usado = 0;`,
+      [usuario.id_persona],
+    );
+
+    // Guarda el nuevo código con expiración
+    await consultar(
+      DB_CMS,
+      `INSERT INTO codigos_recuperacion (id_persona, codigo, expira_en, usado)
+       VALUES (?, ?, ?, 0);`,
+      [usuario.id_persona, codigo, expiraEn],
+    );
+
+    const transporter = crearTransportadorGmail();
+
+    await transporter.sendMail({
       from: process.env.MAIL_USERNAME,
-      to: correoElectronico,
+      to: usuario.correo_electronico,
       bcc: process.env.MAIL_USERNAME,
       subject: "Restablecer Contraseña - EpíComputers",
-      text: `Este es un Mensaje de Recuperación Para su Contraseña: ${codigo}`,
-    };
-
-    await transporter.sendMail(optionsEmail);
+      text: `Este es un mensaje de recuperación para su contraseña. Su código es: ${codigo}. Expira en 10 minutos.`,
+    });
 
     return NextResponse.json(
       {
         enviado: true,
-        resultadoFiltrado,
+        expiraEn: expiraEn.toISOString(),
+        usuario: {
+          correo_electronico: usuario.correo_electronico,
+        },
       },
       { status: 200 },
     );
@@ -104,10 +130,14 @@ export async function POST(request) {
   }
 }
 
-export const PUT = async (request) => {
+// PUT: Valida código vigente y actualiza la contraseña en base de datos
+export async function PUT(request) {
   try {
     const body = await request.json();
-    const email = typeof body?.email === "string" ? body.email.trim() : "";
+    const email =
+      typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const codigo =
+      typeof body?.codigo === "string" ? body.codigo.trim().toUpperCase() : "";
     const nuevaClave =
       typeof body?.nuevaClave === "string" ? body.nuevaClave : "";
 
@@ -118,21 +148,30 @@ export const PUT = async (request) => {
       );
     }
 
-    if (!nuevaClave || nuevaClave.trim().length < 4) {
+    if (!codigo) {
       return NextResponse.json(
-        { error: "La nueva contraseña no es válida." },
+        { error: "Falta el código de recuperación." },
         { status: 400 },
       );
     }
 
-    const datosUsuario = `
-      SELECT id_persona
-      FROM personas
-      WHERE correo_electronico = ?
-      LIMIT 1;
-    `;
-    const rawUsuario = await consultar(DB_CMS, datosUsuario, [email]);
-    const filasUsuario = extraerFilas(rawUsuario);
+    if (!nuevaClave || nuevaClave.length < 8) {
+      return NextResponse.json(
+        { error: "La nueva contraseña debe tener al menos 8 caracteres." },
+        { status: 400 },
+      );
+    }
+
+    const filasUsuario = extraerFilas(
+      await consultar(
+        DB_CMS,
+        `SELECT id_persona
+         FROM personas
+         WHERE LOWER(correo_electronico) = ?
+         LIMIT 1;`,
+        [email],
+      ),
+    );
 
     if (filasUsuario.length === 0) {
       return NextResponse.json(
@@ -142,23 +181,57 @@ export const PUT = async (request) => {
     }
 
     const idPersona = filasUsuario[0].id_persona;
+
+    const filasCodigo = extraerFilas(
+      await consultar(
+        DB_CMS,
+        `SELECT id_codigo, expira_en
+         FROM codigos_recuperacion
+         WHERE id_persona = ?
+           AND codigo = ?
+           AND usado = 0
+         ORDER BY id_codigo DESC
+         LIMIT 1;`,
+        [idPersona, codigo],
+      ),
+    );
+
+    if (filasCodigo.length === 0) {
+      return NextResponse.json(
+        { error: "El código de recuperación es inválido o ya fue utilizado." },
+        { status: 400 },
+      );
+    }
+
+    if (new Date(filasCodigo[0].expira_en) < new Date()) {
+      return NextResponse.json(
+        { error: "El código de recuperación ha expirado." },
+        { status: 400 },
+      );
+    }
+
     const claveHash = await hash(nuevaClave, 11);
 
-    const claveActualizar = `
-      UPDATE personas
-      SET clave = ?
-      WHERE correo_electronico = ? AND id_persona = ?;
-    `;
-    const restablecerClave = await consultar(DB_CMS, claveActualizar, [
-      claveHash,
-      email,
-      idPersona,
-    ]);
+    await consultar(
+      DB_CMS,
+      `UPDATE personas
+       SET clave = ?
+       WHERE id_persona = ? AND LOWER(correo_electronico) = ?;`,
+      [claveHash, idPersona, email],
+    );
+
+    await consultar(
+      DB_CMS,
+      `UPDATE codigos_recuperacion
+       SET usado = 1
+       WHERE id_codigo = ?;`,
+      [filasCodigo[0].id_codigo],
+    );
 
     return NextResponse.json(
       {
         actualizado: true,
-        restablecerClave,
+        mensaje: "Contraseña actualizada correctamente.",
       },
       { status: 200 },
     );
@@ -172,4 +245,4 @@ export const PUT = async (request) => {
       { status: 500 },
     );
   }
-};
+}

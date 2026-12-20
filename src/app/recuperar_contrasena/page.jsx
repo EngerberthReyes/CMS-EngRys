@@ -13,8 +13,11 @@ const RecuperarClave = () => {
   const {
     register,
     handleSubmit,
-    watch,
-    formState: { errors, isValid, isSubmitting },
+    trigger,
+    getValues,
+    setError,
+    clearErrors,
+    formState: { errors, isSubmitting },
   } = useForm({
     mode: "onChange",
   });
@@ -25,15 +28,14 @@ const RecuperarClave = () => {
   const [mensajeCorreoAceptado, setMensajeCorreoAceptado] = useState(false);
   const [pasoFormulario, setPasoFormulario] = useState(1);
   const [tiempoRestante, setTiempoRestante] = useState(600);
-  const [codigoEnviado, setCodigoEnviado] = useState("");
+  const [codigoConfirmado, setCodigoConfirmado] = useState("");
   const [correoNoValido, setCorreoNoValido] = useState(false);
+  const [errorGeneral, setErrorGeneral] = useState("");
   const [email, setEmail] = useState("");
   const [mostrarClave, setMostrarClave] = useState(false);
   const [usuarioRegistrado, setUsuarioRegistrado] = useState(false);
   const [estatusActivo, setEstatusActivo] = useState(false);
   const [actualizandoClave, setActualizandoClave] = useState(false);
-
-  const claveNueva = watch("nuevaClave");
 
   useEffect(() => {
     if (!correoNoValido) return;
@@ -63,8 +65,9 @@ const RecuperarClave = () => {
   }, []);
 
   const retroceder = () => {
-    setPasoFormulario((prev) => Math.max(1, prev - 1));
-    setCodigoEnviado("");
+    setErrorGeneral("");
+    clearErrors("codigoEnviado");
+    setPasoFormulario(1);
     setTiempoRestante(600);
   };
 
@@ -72,21 +75,11 @@ const RecuperarClave = () => {
     setMostrarClave((prev) => !prev);
   };
 
-  const generarCodigoRandom = (longitud) => {
-    const caracteres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let codigo = "";
-    for (let i = 0; i < longitud; i++) {
-      const indiceAleatorio = Math.floor(Math.random() * caracteres.length);
-      codigo += caracteres[indiceAleatorio];
-    }
-    return codigo;
-  };
-
   useEffect(() => {
     if (pasoFormulario !== 2) return;
 
     if (tiempoRestante <= 0) {
-      setCodigoEnviado("");
+      setCodigoConfirmado("");
       enrutadorMaster.push("/iniciar_sesion");
       return;
     }
@@ -114,35 +107,35 @@ const RecuperarClave = () => {
     mostrarTexto = `${segundosFormateados} Segundos Restantes`;
   }
 
+  // Paso 1: Solicitar envío de código al backend
   const enviarDatos = async (dato) => {
-    const codigo = generarCodigoRandom(11);
-    setCodigoEnviado(codigo);
-    setTiempoRestante(600);
+    setErrorGeneral("");
+    setCorreoNoValido(false);
 
     try {
-      const correoElectronico = dato.correo;
+      const correoElectronico = dato.correo.trim();
       const respuesta = await axios.post("/API/auth", {
-        codigo,
         correoElectronico,
       });
 
       const datos = respuesta.data;
-      if (!datos) return;
-
-      if (
-        !Array.isArray(datos.resultadoFiltrado) ||
-        datos.resultadoFiltrado.length === 0
-      ) {
-        setCorreoNoValido(true);
-        return;
-      }
+      if (!datos?.enviado) return;
 
       setUsuarioRegistrado(true);
       setEstatusActivo(true);
       setMensajeCorreoAceptado(true);
-      setEmail(datos.resultadoFiltrado[0].correo_electronico);
-      setPasoFormulario((prev) => prev + 1);
+      setEmail(datos.usuario?.correo_electronico || correoElectronico);
+      setTiempoRestante(600);
+      setPasoFormulario(2);
     } catch (error) {
+      if (error?.response?.status === 404) {
+        setCorreoNoValido(true);
+      } else {
+        setErrorGeneral(
+          error?.response?.data?.error ||
+            "No se pudo enviar el correo de recuperación.",
+        );
+      }
       console.error("Error al solicitar código:", error);
     } finally {
       setTimeout(() => {
@@ -153,19 +146,65 @@ const RecuperarClave = () => {
     }
   };
 
-  const actualizarClaveFuncion = async (correoDestino, nuevaClaveValor) => {
+  // Paso 2: Validar formato y guardar código para enviarlo junto a la nueva clave
+  const avanzarDesdeCodigo = async () => {
+    setErrorGeneral("");
+    const esValido = await trigger("codigoEnviado");
+    if (!esValido) return;
+
+    const codigoIngresado = String(getValues("codigoEnviado") || "")
+      .trim()
+      .toUpperCase();
+
+    setCodigoConfirmado(codigoIngresado);
+    setPasoFormulario(3);
+  };
+
+  // Paso 3: Enviar código + nueva contraseña para actualizar en backend
+  const actualizarClaveFuncion = async (data) => {
+    setErrorGeneral("");
+    const nuevaClaveValor = data?.nuevaClave;
     if (!nuevaClaveValor) return;
+
     try {
       setActualizandoClave(true);
-      await axios.put("/API/auth", {
-        email: correoDestino,
+      await axios.put("/api/auth", {
+        email,
+        codigo: codigoConfirmado,
         nuevaClave: nuevaClaveValor,
       });
       enrutadorMaster.push("/iniciar_sesion");
     } catch (error) {
+      const mensajeServidor =
+        error?.response?.data?.error || "Error al restablecer la contraseña.";
+      setErrorGeneral(mensajeServidor);
+
+      // Si el código expiró o es inválido, regresa al paso 2
+      if (
+        mensajeServidor.toLowerCase().includes("código") ||
+        mensajeServidor.toLowerCase().includes("expirado")
+      ) {
+        setError("codigoEnviado", {
+          type: "manual",
+          message: mensajeServidor,
+        });
+        setPasoFormulario(2);
+      }
       console.error("Error al restablecer contraseña:", error);
     } finally {
       setActualizandoClave(false);
+    }
+  };
+
+  const manejarSubmitFormulario = (e) => {
+    if (pasoFormulario === 1) {
+      return handleSubmit(enviarDatos)(e);
+    }
+    e.preventDefault();
+    if (pasoFormulario === 2) {
+      avanzarDesdeCodigo();
+    } else if (pasoFormulario === 3) {
+      handleSubmit(actualizarClaveFuncion)(e);
     }
   };
 
@@ -179,7 +218,7 @@ const RecuperarClave = () => {
 
       <form
         className={stylesClave.contenedor_form}
-        onSubmit={handleSubmit(enviarDatos)}
+        onSubmit={manejarSubmitFormulario}
         noValidate
       >
         {pasoFormulario === 1 && (
@@ -218,6 +257,12 @@ const RecuperarClave = () => {
               </section>
             )}
 
+            {errorGeneral && (
+              <section className={stylesClave.seccionError}>
+                <p className={stylesClave.errorInput}>{errorGeneral}</p>
+              </section>
+            )}
+
             <section className={stylesClave.contenedor_passoword_perdida}>
               <Link className={stylesClave.link_password} href="/registro">
                 ¿Aún no tienes una cuenta?
@@ -232,7 +277,7 @@ const RecuperarClave = () => {
 
             <button
               type="submit"
-              disabled={!isValid || isSubmitting}
+              disabled={isSubmitting}
               className={stylesClave.boton}
             >
               {isSubmitting ? "Enviando..." : "Enviar Código de Verificación"}
@@ -254,8 +299,8 @@ const RecuperarClave = () => {
             </h1>
 
             <label htmlFor="codigoEnviarInput" className={stylesClave.label}>
-              Introduzca el Código de su Correo
-              {codigoEnviado ? `, El Código Expirará en ${mostrarTexto}` : ""}
+              Introduzca el Código de su Correo, El Código Expirará en{" "}
+              {mostrarTexto}
             </label>
 
             <input
@@ -265,9 +310,10 @@ const RecuperarClave = () => {
               {...register("codigoEnviado", {
                 required:
                   "Introduzca el Código Enviado a Su Correo Electrónico",
-                validate: (value) =>
-                  value === codigoEnviado ||
-                  "El Código Introducido Es Incorrecto",
+                minLength: {
+                  value: 4,
+                  message: "El Código Introducido Es Incorrecto",
+                },
               })}
             />
 
@@ -276,6 +322,12 @@ const RecuperarClave = () => {
                 <p className={stylesClave.errorInput}>
                   {errors.codigoEnviado.message}
                 </p>
+              </section>
+            )}
+
+            {errorGeneral && (
+              <section className={stylesClave.seccionError}>
+                <p className={stylesClave.errorInput}>{errorGeneral}</p>
               </section>
             )}
 
@@ -290,8 +342,7 @@ const RecuperarClave = () => {
               <button
                 className={stylesClave.boton}
                 type="button"
-                onClick={() => setPasoFormulario((prev) => prev + 1)}
-                disabled={!isValid}
+                onClick={avanzarDesdeCodigo}
               >
                 Aceptar Código
               </button>
@@ -356,11 +407,17 @@ const RecuperarClave = () => {
               </section>
             )}
 
+            {errorGeneral && (
+              <section className={stylesClave.seccionError}>
+                <p className={stylesClave.errorInput}>{errorGeneral}</p>
+              </section>
+            )}
+
             <button
-              disabled={!isValid || actualizandoClave}
+              disabled={actualizandoClave}
               className={stylesClave.boton}
               type="button"
-              onClick={() => actualizarClaveFuncion(email, claveNueva)}
+              onClick={handleSubmit(actualizarClaveFuncion)}
             >
               {actualizandoClave ? "Guardando..." : "Restablecer Contraseña"}
             </button>

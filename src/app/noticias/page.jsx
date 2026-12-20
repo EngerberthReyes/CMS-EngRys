@@ -327,15 +327,21 @@ const Noticias = () => {
         [idPersona]: (prev[idPersona] || 0) + 1,
       }));
 
+      setPost((prev) =>
+        prev.map((item) =>
+          Number(item.id_persona) === idPersona
+            ? { ...item, fotoPerfil: nuevaFoto, foto_perfil: nuevaFoto }
+            : item,
+        ),
+      );
+
+      mutate("/API/publicaciones");
+
       setUsuario((prev) => {
         if (!prev) return prev;
         const userId = Number(prev?.idPersona ?? prev?.id_persona);
         if (userId === idPersona) {
-          return {
-            ...prev,
-            fotoPerfil: nuevaFoto,
-            foto_perfil: nuevaFoto,
-          };
+          return { ...prev, fotoPerfil: nuevaFoto, foto_perfil: nuevaFoto };
         }
         return prev;
       });
@@ -359,11 +365,14 @@ const Noticias = () => {
     const { textoPlano, textoLimpio, imagenUrl, enlaces, youtubeUrl } =
       analizarContenidoEditor(mensajeNoticia);
 
-    if (
-      !textoPlano &&
-      imagenNoticia.length === 0 &&
-      imagenRutaNoticia.length === 0
-    ) {
+    const tieneMediaNoticia =
+      imagenNoticia.length > 0 ||
+      imagenRutaNoticia.length > 0 ||
+      imagenUrl.length > 0 ||
+      youtubeUrl.length > 0 ||
+      enlaces.length > 0;
+
+    if (!textoPlano && !tieneMediaNoticia) {
       return;
     }
 
@@ -376,7 +385,7 @@ const Noticias = () => {
     try {
       setEnviandoNoticia(true);
       const payload = {
-        descripcion_noticia: textoLimpio,
+        descripcion_noticia: textoPlano ? textoLimpio : "",
         fecha: new Date().toISOString().slice(0, 10),
         enlace: enlaces[0] || null,
         imagen: media.imagen,
@@ -411,7 +420,14 @@ const Noticias = () => {
     const { textoPlano, textoLimpio, imagenUrl, enlaces, youtubeUrl } =
       analizarContenidoEditor(mensaje);
 
-    if (!textoPlano && imagen.length === 0 && imagenesRuta.length === 0) {
+    const tieneMediaPost =
+      imagen.length > 0 ||
+      imagenesRuta.length > 0 ||
+      imagenUrl.length > 0 ||
+      youtubeUrl.length > 0 ||
+      enlaces.length > 0;
+
+    if (!textoPlano && !tieneMediaPost) {
       return;
     }
 
@@ -420,7 +436,7 @@ const Noticias = () => {
     try {
       setEnviandoPost(true);
       const payload = {
-        descripcion_publicacion: textoLimpio,
+        descripcion_publicacion: textoPlano ? textoLimpio : "",
         fecha: new Date().toISOString().slice(0, 10),
         enlace: enlaces[0] || null,
         imagen: media.imagen,
@@ -503,16 +519,22 @@ const Noticias = () => {
 
   const textoSinEtiquetas =
     typeof mensaje === "string" ? mensaje.replace(/<[^>]*>/g, "").trim() : "";
+  const tieneArchivosPost =
+    imagen.length > 0 || imagenesRuta.length > 0 || !interructor;
   const puedeEnviarPost =
-    !enviandoPost && (textoSinEtiquetas.length > 0 || !interructor);
+    !enviandoPost && (textoSinEtiquetas.length > 0 || tieneArchivosPost);
 
   const textoNoticiaSinEtiquetas =
     typeof mensajeNoticia === "string"
       ? mensajeNoticia.replace(/<[^>]*>/g, "").trim()
       : "";
+  const tieneArchivosNoticia =
+    imagenNoticia.length > 0 ||
+    imagenRutaNoticia.length > 0 ||
+    !interructorNoticia;
   const puedeEnviarNoticia =
     !enviandoNoticia &&
-    (textoNoticiaSinEtiquetas.length > 0 || !interructorNoticia);
+    (textoNoticiaSinEtiquetas.length > 0 || tieneArchivosNoticia);
 
   const puedePublicarNoticias =
     usuario !== null && usuario?.idRol !== 2 && usuario?.idRol !== 3;
@@ -723,7 +745,7 @@ const Noticias = () => {
                         width={28}
                         height={28}
                         src={
-                          temaActual === "oscuro"
+                          temaActual !== "oscuro"
                             ? "/plus-solid-white.svg"
                             : "/plus-solid-black.svg"
                         }
@@ -892,7 +914,6 @@ const Noticias = () => {
                 <section className={stylesNoticias.listaNoticiasScroll}>
                   <NoticiasPublicadas
                     noticia={noticia}
-                    nombreDeUsuario={nombreDeUsuario}
                     usuario={usuario}
                     enviandoBorrado={actualizadorNoticia}
                   />

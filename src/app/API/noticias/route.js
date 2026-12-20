@@ -182,13 +182,18 @@ export const POST = async (request) => {
     const { descripcionNoticia, fecha, enlace, imagen, urlVideo, video } =
       await leerDatosNoticia(request);
 
-    if (!descripcionNoticia) {
+    const tieneMedia = Boolean(imagen || urlVideo || video || enlace);
+    if (!descripcionNoticia && !tieneMedia) {
       return NextResponse.json(
-        { error: "La descripción de la noticia es obligatoria." },
+        {
+          error:
+            "Debes escribir una descripción o adjuntar una imagen, video o enlace.",
+        },
         { status: 400 },
       );
     }
 
+    const descripcionFinal = descripcionNoticia ?? "";
     const fechaFinal = fecha || new Date().toISOString().slice(0, 10);
 
     const sqlInsert = `
@@ -206,7 +211,7 @@ export const POST = async (request) => {
 
     const rawInsert = await consultar(DB_CMS, sqlInsert, [
       idUsuario,
-      descripcionNoticia,
+      descripcionFinal,
       fechaFinal,
       enlace,
       imagen,
@@ -227,7 +232,7 @@ export const POST = async (request) => {
     const noticiaCreada = {
       id_noticia: idNoticia,
       id_persona: idUsuario,
-      descripcion_noticia: descripcionNoticia,
+      descripcion_noticia: descripcionFinal,
       fecha: fechaFinal,
       enlace,
       imagen,

@@ -1,10 +1,14 @@
 export const metadata = {
   title: "Perfil",
   icons: {
-    icon: "/Imagenes/PCGamer.png",
+    icon: "/Imagenes/BarrancaAbajo.png",
+    shortcut: "/Imagenes/BarrancaAbajo.png",
+    apple: "/Imagenes/BarrancaAbajo.png",
   },
 };
 
-export default function PerfilLayout({ children }) {
+const PerfilLayout = ({ children }) => {
   return children;
-}
+};
+
+export default PerfilLayout;

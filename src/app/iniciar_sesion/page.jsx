@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import stylesIniciarSesion from "../CSS/styles-iniciar-sesion.module.css";
 import { useForm } from "react-hook-form";
 import axios from "axios";
 
-const OjoAbierto = () => (
+const OjoAbierto = (props) => (
   <svg
     width="20"
     height="20"
@@ -17,14 +17,14 @@ const OjoAbierto = () => (
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    aria-hidden="true"
+    {...props}
   >
     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
     <circle cx="12" cy="12" r="3" />
   </svg>
 );
 
-const OjoCerrado = () => (
+const OjoCerrado = (props) => (
   <svg
     width="20"
     height="20"
@@ -34,7 +34,7 @@ const OjoCerrado = () => (
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    aria-hidden="true"
+    {...props}
   >
     <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
     <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
@@ -57,6 +57,11 @@ const IniciarSesion = () => {
   const [mostrarClave, setMostrarClave] = useState(false);
   const [temaActual, setTemaActual] = useState("claro");
   const [errorCredenciales, setErrorCredenciales] = useState(false);
+  const [colorOjo, setColorOjo] = useState("#f4f4f6");
+  const inputClaveRef = useRef(null);
+  const { ref: refClave, ...propiedadesClave } = register("clave", {
+    required: "Introduzca una contraseña",
+  });
 
   const mostrarPassword = () => {
     setMostrarClave((prev) => !prev);
@@ -80,6 +85,12 @@ const IniciarSesion = () => {
       consultaModoOscuro.removeEventListener("change", manejarCambioDeTema);
     };
   }, []);
+
+  useEffect(() => {
+    if (inputClaveRef.current) {
+      setColorOjo(getComputedStyle(inputClaveRef.current).color);
+    }
+  }, [temaActual]);
 
   const enviarDatos = async (datos) => {
     const { correo, clave } = datos;
@@ -123,6 +134,7 @@ const IniciarSesion = () => {
         </label>
         <input
           id="correo"
+          placeholder="Correo Electrónico"
           className={stylesIniciarSesion.input_texto}
           type="email"
           {...register("correo", {
@@ -144,24 +156,67 @@ const IniciarSesion = () => {
         <label htmlFor="clave" className={stylesIniciarSesion.labelClave}>
           Contraseña
         </label>
-        <section className={stylesIniciarSesion.contenedor_input_password}>
+        <section
+          className={stylesIniciarSesion.contenedor_input_password}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "100%",
+            alignItems: "center",
+            width: "100%",
+            padding: 0,
+          }}
+        >
+          <style>{`
+            #clave::-ms-reveal,
+            #clave::-ms-clear,
+            #clave::-webkit-credentials-auto-fill-button,
+            #clave::-webkit-contacts-auto-fill-button,
+            #clave::-webkit-textfield-decoration-container {
+              display: none !important;
+              visibility: hidden !important;
+              pointer-events: none !important;
+              width: 0 !important;
+              height: 0 !important;
+            }
+          `}</style>
           <input
             id="clave"
+            placeholder="Contraseña"
             className={`${stylesIniciarSesion.input_texto} ${stylesIniciarSesion.inputPassword}`}
+            style={{
+              gridArea: "1 / 1",
+              width: "100%",
+              boxSizing: "border-box",
+              paddingRight: "2.75rem",
+              margin: 0,
+            }}
             type={mostrarClave ? "text" : "password"}
-            {...register("clave", {
-              required: "Introduzca una contraseña",
-            })}
+            ref={(elemento) => {
+              refClave(elemento);
+              inputClaveRef.current = elemento;
+            }}
+            {...propiedadesClave}
           />
           <button
             type="button"
-            className={stylesIniciarSesion.botonToggleClave}
-            style={{ color: temaActual === "oscuro" ? "#f4f4f6" : "#141418" }}
-            onClick={mostrarPassword}
             aria-label={
               mostrarClave ? "Ocultar contraseña" : "Mostrar contraseña"
             }
-            title={mostrarClave ? "Ocultar contraseña" : "Mostrar contraseña"}
+            onClick={mostrarPassword}
+            style={{
+              gridArea: "1 / 1",
+              justifySelf: "end",
+              alignSelf: "center",
+              marginRight: "1rem",
+              zIndex: 2,
+              cursor: "pointer",
+              color: colorOjo,
+              background: "transparent",
+              border: "none",
+              padding: 0,
+              display: "inline-flex",
+              alignItems: "center",
+            }}
           >
             {mostrarClave ? <OjoAbierto /> : <OjoCerrado />}
           </button>

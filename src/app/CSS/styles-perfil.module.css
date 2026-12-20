@@ -673,7 +673,6 @@
   }
 }
 
-/* Teléfonos */
 @media (max-width: 640px) {
   .header {
     position: static;

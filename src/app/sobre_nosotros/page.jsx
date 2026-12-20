@@ -318,7 +318,11 @@ const SobreNosotros = () => {
                             className={stylesNosotros.icono_edit}
                             width={20}
                             height={20}
-                            src="/editar-theme-black.svg"
+                            src={
+                              temaActual === "oscuro"
+                                ? "/editar-theme-white.svg"
+                                : "/editar-theme-black.svg"
+                            }
                             alt="Editar"
                           />
                         </button>
