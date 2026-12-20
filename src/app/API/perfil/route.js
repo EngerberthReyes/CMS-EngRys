@@ -120,7 +120,7 @@ export const PUT = async (request) => {
       );
     }
 
-    const carpetaPerfil = path.join(process.cwd(), "public", "FotosDePerfil");
+    const carpetaPerfil = path.join(process.cwd(), "public", "FotosdePerfil");
     await fs.mkdir(carpetaPerfil, { recursive: true });
 
     const nombreSeguro = sanitizarNombreArchivo(imagenArchivo.name);
@@ -128,7 +128,7 @@ export const PUT = async (request) => {
     const bytes = await imagenArchivo.arrayBuffer();
     await fs.writeFile(destinoFisico, Buffer.from(bytes));
 
-    const fotoPerfil = path.posix.join("/FotosDePerfil", nombreSeguro);
+    const fotoPerfil = path.posix.join("/FotosdePerfil", nombreSeguro);
 
     const consultaActualizacionPerfil = `
       UPDATE personas

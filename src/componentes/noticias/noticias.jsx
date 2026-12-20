@@ -70,7 +70,7 @@ function normalizarFoto(valor, version = 0) {
 
   const rutaConBarra = limpia.startsWith("/")
     ? limpia
-    : `/FotosDePerfil/${limpia}`;
+    : `/FotosdePerfil/${limpia}`;
 
   const codificada = rutaConBarra
     .split("/")
