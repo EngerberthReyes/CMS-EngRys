@@ -129,7 +129,7 @@ const Registro = () => {
     mode: "onChange",
     defaultValues: {
       nacionalidad: "V",
-      sexo: "Masculino",
+      sexo: "",
       pais: "",
       estado: "",
       ciudad: "",
@@ -165,6 +165,7 @@ const Registro = () => {
   const [imagenSitioWeb, setImagenSitioWeb] = useState(null);
   const [interruptorLoading, setInterruptorLoading] = useState(false);
   const [enviandoRegistro, setEnviandoRegistro] = useState(false);
+  const [registroCompletado, setRegistroCompletado] = useState(false);
 
   const [cedulas, setCedulas] = useState([]);
   const [mensajeCedula, setMensajeCedula] = useState("");
@@ -604,6 +605,7 @@ const Registro = () => {
       });
 
       if (respuesta.status === 200 || respuesta.status === 201) {
+        setRegistroCompletado(true);
         setUsuarioRegistrado(true);
         setEstatusActivo(true);
         setTimeout(() => {
@@ -744,8 +746,8 @@ const Registro = () => {
                     required: "Seleccione una nacionalidad",
                   })}
                 >
-                  <option value="V">V (Venezolano)</option>
-                  <option value="E">E (Extranjero)</option>
+                  <option value="V">V [Venezolano]</option>
+                  <option value="E">E [Extranjero]</option>
                 </select>
                 <input
                   id="cedula"
@@ -1368,10 +1370,19 @@ const Registro = () => {
               <button
                 className={stylesRegistro.boton}
                 type="submit"
-                disabled={!pasoCompleto || enviandoRegistro || estatusCorreo}
+                disabled={
+                  !pasoCompleto ||
+                  enviandoRegistro ||
+                  estatusCorreo ||
+                  registroCompletado
+                }
                 style={estiloDeshabilitado}
               >
-                {enviandoRegistro ? "Registrando..." : "Completar Registro"}
+                {enviandoRegistro
+                  ? "Registrando..."
+                  : registroCompletado
+                    ? "Registro Completado"
+                    : "Completar Registro"}
               </button>
             </section>
           </>
