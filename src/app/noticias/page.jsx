@@ -4,695 +4,682 @@ import Image from "next/image";
 import Link from "next/link";
 import Post from "@/componentes/post/post.jsx";
 import NoticiasPublicadas from "@/componentes/noticias/noticias.jsx";
-import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
-import "../CSS/App.css";
-import { Tiptap } from "@/componentes/tiptap/TipTap";
+import "../CSS/aplicacion.css";
+import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 import { useRouter } from "next/navigation";
 import stylesNoticias from "../CSS/styles-noticias.module.css";
-import useSWR from "swr";
+import useSWR, { mutate } from "swr";
+import { useCmsSocket } from "@/hooks/useCmsSocket";
+
+const fetcher = (url) => axios.get(url).then((res) => res.data);
+
+function formatearPrimerNombreYApellido(item, nombreRespaldo = "") {
+  const rawNombre =
+    typeof item?.nombre === "string" && item.nombre.trim()
+      ? item.nombre.trim()
+      : typeof item?.nombre_usuario === "string" && item.nombre_usuario.trim()
+        ? item.nombre_usuario.trim()
+        : typeof item?.autor === "string" && item.autor.trim()
+          ? item.autor.trim()
+          : typeof item?.nombreCompleto === "string" &&
+              item.nombreCompleto.trim()
+            ? item.nombreCompleto.trim()
+            : typeof item?.nombreCompletoUsuario === "string" &&
+                item.nombreCompletoUsuario.trim()
+              ? item.nombreCompletoUsuario.trim()
+              : "";
+
+  const rawApellido =
+    typeof item?.apellido === "string" && item.apellido.trim()
+      ? item.apellido.trim()
+      : typeof item?.apellido_usuario === "string" &&
+          item.apellido_usuario.trim()
+        ? item.apellido_usuario.trim()
+        : "";
+
+  if (rawNombre && rawApellido) {
+    const primerNombre = rawNombre.split(/\s+/)[0];
+    const primerApellido = rawApellido.split(/\s+/)[0];
+    return `${primerNombre} ${primerApellido}`.trim();
+  }
+
+  const textoFuente =
+    rawNombre ||
+    rawApellido ||
+    (typeof nombreRespaldo === "string" ? nombreRespaldo.trim() : "");
+
+  if (!textoFuente) {
+    return "Usuario";
+  }
+
+  const partes = textoFuente.split(/\s+/).filter(Boolean);
+  if (partes.length === 1) {
+    return partes[0];
+  }
+  if (partes.length >= 4) {
+    return `${partes[0]} ${partes[2]}`;
+  }
+  return `${partes[0]} ${partes[1]}`;
+}
+
+function normalizarFoto(valor, version = 0) {
+  if (typeof valor !== "string" || !valor.trim()) {
+    return "/Imagenes/epigrafe73.png";
+  }
+
+  const limpia = valor.trim();
+  if (/^https?:\/\//i.test(limpia) || limpia.startsWith("data:image/")) {
+    return limpia;
+  }
+
+  const rutaConBarra = limpia.startsWith("/")
+    ? limpia
+    : `/FotosdePerfil/${limpia}`;
+
+  const codificada = rutaConBarra
+    .split("/")
+    .map((segmento, idx) =>
+      idx === 0 ? segmento : encodeURIComponent(segmento),
+    )
+    .join("/");
+
+  return version > 0 ? `${codificada}?v=${version}` : codificada;
+}
+
+const extraerMediaDesdeRutas = (rutas, urlsExternas, youtubeUrls) => {
+  const listaRutas = Array.isArray(rutas)
+    ? rutas.filter((item) => typeof item === "string" && item.trim().length > 0)
+    : [];
+
+  const primeraImagen =
+    listaRutas.find((ruta) => !/\.(mp4|webm|ogg)(\?.*)?$/i.test(ruta)) ||
+    (Array.isArray(urlsExternas) && urlsExternas.length > 0
+      ? urlsExternas[0]
+      : null);
+
+  const primerVideo =
+    listaRutas.find((ruta) => /\.(mp4|webm|ogg)(\?.*)?$/i.test(ruta)) || null;
+
+  const primerUrlVideo =
+    Array.isArray(youtubeUrls) && youtubeUrls.length > 0
+      ? youtubeUrls[0]
+      : null;
+
+  return {
+    imagen: primeraImagen,
+    video: primerVideo,
+    urlVideo: primerUrlVideo,
+  };
+};
+
+const analizarContenidoEditor = (contenidoRaw) => {
+  const contenidoActual = typeof contenidoRaw === "string" ? contenidoRaw : "";
+  const textoPlano = contenidoActual.replace(/<[^>]*>/g, "").trim();
+
+  const regexUrl = /(https?:\/\/[^\s]+)/g;
+  const urlExtensions = /\.(jpeg|jpg|gif|png|bmp|webp)(\?.*)?$/i;
+  const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.?be)\/.+$/;
+
+  const urls = textoPlano.match(regexUrl) || [];
+  const imagenUrl = [];
+  const enlaces = [];
+  const youtubeUrl = [];
+
+  urls.forEach((url) => {
+    if (urlExtensions.test(url)) {
+      imagenUrl.push(url);
+    } else if (youtubeRegex.test(url)) {
+      youtubeUrl.push(url);
+    } else {
+      enlaces.push(url);
+    }
+  });
+
+  const combinedRegex = new RegExp(
+    `${regexUrl.source}|${urlExtensions.source}|${youtubeRegex.source}`,
+    "gi",
+  );
+  const textoLimpio =
+    contenidoActual.replace(combinedRegex, "").trim() || textoPlano;
+
+  return {
+    textoPlano,
+    textoLimpio,
+    imagenUrl,
+    enlaces,
+    youtubeUrl,
+  };
+};
 
 const Noticias = () => {
-  const {
-    register,
-    handleSubmit,
-    watch,
-    reset,
-    formState: { errors, isValid },
-  } = useForm({
-    mode: "onChange",
-  });
   const enrutadorMaster = useRouter();
   const [post, setPost] = useState([]);
   const [noticia, setNoticia] = useState([]);
-  const [nombreImagen, setNombreImagen] = useState([]);
+  const [nombreImagen, setNombreImagen] = useState("");
   const [imagen, setImagen] = useState([]);
-  const [imagenPerfil, setImagenPerfil] = useState(null);
+  const [previewsPost, setPreviewsPost] = useState([]);
   const [interructor, setInterructor] = useState(true);
-  const [imagenesPorExceso, setImagenesPorExceso] = useState();
-  const [imagenesRuta, setImagenesRuta] = useState();
-  const [temaActual, setTemaActual] = useState();
-  const [mensaje, setMensaje] = useState();
-  const [mensajeNoticia, setMensajeNoticia] = useState();
+  const [imagenesPorExceso, setImagenesPorExceso] = useState(12);
+  const [imagenesRuta, setImagenesRuta] = useState([]);
+  const [temaActual, setTemaActual] = useState("claro");
+  const [mensaje, setMensaje] = useState("");
+  const [mensajeNoticia, setMensajeNoticia] = useState("");
+  const [enviandoPost, setEnviandoPost] = useState(false);
+  const [enviandoNoticia, setEnviandoNoticia] = useState(false);
+  const [resetPostKey, setResetPostKey] = useState(0);
+  const [resetNoticiaKey, setResetNoticiaKey] = useState(0);
+  const [versionFotoPorPersona, setVersionFotoPorPersona] = useState({});
 
-  console.log(imagenesRuta);
-
-  console.log(mensaje);
-
-  console.log(nombreImagen, imagen);
-
-  const manejarCambioDeTema = (event) => {
-    const modoOscuro = event.matches;
-
-    document.body.classList.toggle("modo-oscuro", modoOscuro);
-    setTemaActual(modoOscuro ? "oscuro" : "claro");
-  };
+  const [imagenNoticia, setImagenNoticia] = useState([]);
+  const [previewsNoticia, setPreviewsNoticia] = useState([]);
+  const [nombreImagenNoticia, setNombreImagenNoticia] = useState("");
+  const [imagenRutaNoticia, setImagenRutaNoticia] = useState([]);
+  const [interructorNoticia, setInterructorNoticia] = useState(true);
+  const [imagenesPorExcesoNoticias, setImagenesPorExcesoNoticias] =
+    useState(12);
 
   useEffect(() => {
     const consultaModoOscuro = window.matchMedia(
-      "(prefers-color-scheme: dark)"
+      "(prefers-color-scheme: dark)",
     );
-    consultaModoOscuro.addEventListener("change", manejarCambioDeTema);
 
-    setTemaActual(consultaModoOscuro.matches ? "oscuro" : "claro");
+    const manejarCambioDeTema = (event) => {
+      const modoOscuro = event.matches;
+      document.body.classList.toggle("modo-oscuro", modoOscuro);
+      setTemaActual(modoOscuro ? "oscuro" : "claro");
+    };
+
+    manejarCambioDeTema(consultaModoOscuro);
+    consultaModoOscuro.addEventListener("change", manejarCambioDeTema);
 
     return () => {
       consultaModoOscuro.removeEventListener("change", manejarCambioDeTema);
     };
   }, []);
 
-  const agregarImagenPerfil = async (event) => {
-    const formData = new FormData();
-    const archivo = event.target.files[0];
-    console.log(archivo);
-    const nombreArchivo = archivo.name;
-    console.log(nombreArchivo);
+  useEffect(() => {
+    const urls = imagen.map((archivo) => ({
+      url: URL.createObjectURL(archivo),
+      isVideo: archivo.name.toLowerCase().endsWith(".mp4"),
+    }));
+    setPreviewsPost(urls);
+    return () => {
+      urls.forEach((item) => URL.revokeObjectURL(item.url));
+    };
+  }, [imagen]);
 
-    try {
-      if (archivo) {
-        setNombreImagen(nombreArchivo);
-        formData.set("archivo", archivo);
-
-        const respuesta = await axios.post("../API/perfil", formData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
-
-        const fotodePerfil = respuesta.data.fotoPerfil;
-
-        if (fotodePerfil) {
-          setImagenPerfil(fotodePerfil);
-          console.log(fotodePerfil);
-        } else {
-          console.log("No se recibió una URL de la imagen o imagen valida");
-        }
-
-        event.target.value = "";
-      } else {
-        console.log("No se seleccionó ningún archivo");
-      }
-    } catch (error) {
-      console.log(error.response ? error.response.data : error);
-    }
-  };
-
-  const [imagenNoticia, setImagenNoticia] = useState([]);
-  const [nombreImagenNoticia, setNombreImagenNoticia] = useState([]);
-  const [imagenRutaNoticia, setImagenRutaNoticia] = useState([]);
-  const [interructorNoticia, setInterructorNoticia] = useState([]);
-  const [imagenesPorExcesoNoticias, setImagenesPorExcesoNoticias] = useState();
+  useEffect(() => {
+    const urls = imagenNoticia.map((archivo) => ({
+      url: URL.createObjectURL(archivo),
+      isVideo: archivo.name.toLowerCase().endsWith(".mp4"),
+    }));
+    setPreviewsNoticia(urls);
+    return () => {
+      urls.forEach((item) => URL.revokeObjectURL(item.url));
+    };
+  }, [imagenNoticia]);
 
   const agregarImagenNoticia = async (event) => {
     const archivos = event.target.files;
-    if (archivos && archivos.length > 0) {
-      console.log(archivos);
-      try {
-        const archivosRecorridos = Object.values(archivos);
-        const nuevasImagenes = [...imagenNoticia, ...archivosRecorridos];
-        const imagenesRestantes = nuevasImagenes.slice(0, 12);
-        setImagenesPorExcesoNoticias(`${12 - imagenesRestantes.length}`);
+    if (!archivos || archivos.length === 0) return;
 
-        const nombres = imagenesRestantes.map((archivo) => archivo.name);
-        console.log(imagenesRestantes);
+    try {
+      const archivosRecorridos = Array.from(archivos);
+      const nuevasImagenes = [...imagenNoticia, ...archivosRecorridos];
+      const imagenesRestantes = nuevasImagenes.slice(0, 12);
+      setImagenesPorExcesoNoticias(12 - imagenesRestantes.length);
 
-        const formData = new FormData();
-        imagenesRestantes.forEach((file) => {
-          formData.append("imagenesNoticias", file);
-        });
+      const nombres = imagenesRestantes.map((archivo) => archivo.name);
 
-        const respuesta = await axios.post("/API/ImagenYVideo", formData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
+      const formData = new FormData();
+      imagenesRestantes.forEach((file) => {
+        formData.append("imagenesNoticias", file);
+      });
 
-        const { rutasImagenesNoticias } = respuesta.data;
+      const respuesta = await axios.post("/API/ImagenYVideo", formData);
 
-        console.log(rutasImagenesNoticias);
-
-        setNombreImagenNoticia(nombres.join(", "));
-        setImagenNoticia(imagenesRestantes);
-        setImagenRutaNoticia(rutasImagenesNoticias);
-        setInterructorNoticia(false);
-
-        event.target.value = "";
-      } catch (error) {
-        console.error(error);
-      }
-    } else {
-      console.log("No se seleccionó ningún archivo");
+      const { rutasImagenesNoticias } = respuesta.data || {};
+      setNombreImagenNoticia(nombres.join(", "));
+      setImagenNoticia(imagenesRestantes);
+      setImagenRutaNoticia(
+        Array.isArray(rutasImagenesNoticias) ? rutasImagenesNoticias : [],
+      );
+      setInterructorNoticia(false);
+    } catch (error) {
+      console.error(
+        "Error al subir archivos de noticia:",
+        error?.response?.status,
+        error?.response?.data?.error || error.message,
+      );
+    } finally {
+      event.target.value = "";
     }
   };
 
   const agregarArchivo = async (event) => {
     const archivos = event.target.files;
-    if (archivos && archivos.length > 0) {
-      try {
-        const archivosRecorridos = Object.values(archivos);
-        const nuevasImagenes = [...imagen, ...archivosRecorridos];
-        const imagenesRestantes = nuevasImagenes.slice(0, 12);
-        setImagenesPorExceso(`${12 - imagenesRestantes.length}`);
-
-        const nombres = imagenesRestantes.map((archivo) => archivo.name);
-        console.log(imagenesRestantes);
-
-        const formData = new FormData();
-        imagenesRestantes.forEach((file) => {
-          formData.append("imagenes", file);
-        });
-
-        const respuesta = await axios.post("/API/ImagenYVideo", formData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
-
-        const { rutasImagenes } = respuesta.data;
-
-        console.log(rutasImagenes);
-
-        setNombreImagen(nombres.join(", "));
-        setImagen(imagenesRestantes);
-        setImagenesRuta(rutasImagenes);
-        setInterructor(false);
-
-        event.target.value = "";
-      } catch (error) {
-        console.error(error);
-      }
-    } else {
-      console.log("No se seleccionó ningún archivo");
-    }
-  };
-
-  console.log(post);
-
-  const [usuario, setUsuario] = useState();
-  const [perfilCerrado, setPerfilCerrado] = useState(false);
-
-  const obtenerPerfil = async () => {
-    if (perfilCerrado) {
-      return;
-    }
+    if (!archivos || archivos.length === 0) return;
 
     try {
-      const respuesta = await axios.get("../API/perfil");
-      console.log(respuesta);
-      const usuarioActivo = respuesta.data.sesionUsuario;
-      setUsuario(usuarioActivo);
+      const archivosRecorridos = Array.from(archivos);
+      const nuevasImagenes = [...imagen, ...archivosRecorridos];
+      const imagenesRestantes = nuevasImagenes.slice(0, 12);
+      setImagenesPorExceso(12 - imagenesRestantes.length);
+
+      const nombres = imagenesRestantes.map((archivo) => archivo.name);
+
+      const formData = new FormData();
+      imagenesRestantes.forEach((file) => {
+        formData.append("imagenes", file);
+      });
+
+      const respuesta = await axios.post("/API/ImagenYVideo", formData);
+
+      const { rutasImagenes } = respuesta.data || {};
+      setNombreImagen(nombres.join(", "));
+      setImagen(imagenesRestantes);
+      setImagenesRuta(Array.isArray(rutasImagenes) ? rutasImagenes : []);
+      setInterructor(false);
     } catch (error) {
-      console.log(error);
+      console.error(
+        "Error al subir archivos:",
+        error?.response?.status,
+        error?.response?.data?.error || error.message,
+      );
+    } finally {
+      event.target.value = "";
     }
   };
+
+  const [usuario, setUsuario] = useState(null);
+  const [perfilCerrado, setPerfilCerrado] = useState(false);
+
+  const obtenerPerfil = useCallback(async () => {
+    if (perfilCerrado) return;
+    try {
+      const respuesta = await axios.get("/API/perfil");
+      setUsuario(respuesta.data?.sesionUsuario ?? null);
+    } catch (error) {
+      console.error(
+        "Error al obtener perfil:",
+        error?.response?.status,
+        error?.response?.data?.error || error.message,
+      );
+    }
+  }, [perfilCerrado]);
 
   useEffect(() => {
     obtenerPerfil();
-  }, []);
+  }, [obtenerPerfil]);
+
+  useCmsSocket((evento) => {
+    if (!evento || typeof evento !== "object") return;
+
+    if (evento.type === "foto_perfil_actualizada") {
+      const idPersona = Number(evento.id_persona ?? evento.idPersona);
+      const nuevaFoto = evento.fotoPerfil ?? evento.foto_perfil;
+      if (!Number.isInteger(idPersona) || idPersona <= 0 || !nuevaFoto) return;
+
+      setVersionFotoPorPersona((prev) => ({
+        ...prev,
+        [idPersona]: (prev[idPersona] || 0) + 1,
+      }));
+
+      setUsuario((prev) => {
+        if (!prev) return prev;
+        const userId = Number(prev?.idPersona ?? prev?.id_persona);
+        if (userId === idPersona) {
+          return {
+            ...prev,
+            fotoPerfil: nuevaFoto,
+            foto_perfil: nuevaFoto,
+          };
+        }
+        return prev;
+      });
+    }
+  });
 
   const cerrarPerfil = async () => {
     try {
-      const respuesta = await axios.get("../API/cerrarPerfil");
+      await axios.get("/API/cerrarPerfil");
       setPerfilCerrado(true);
-    } catch (error) {
-      console.log(error);
-    } finally {
+      setUsuario(null);
       enrutadorMaster.push("/");
+    } catch (error) {
+      console.error("Error al cerrar sesión:", error);
     }
   };
 
-  const enviarNoticia = async (mensajeNoticia) => {
-    const regexUrl = /(https?:\/\/[^\s]+)/g;
-    const urlExtensions = /\.(jpeg|jpg|gif|png|bmp|webp)(\?.*)?$/i;
-    const youtubeRegex =
-      /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.?be)\/.+$/;
+  const enviarNoticia = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
 
-    if (typeof mensajeNoticia === "object") {
+    const { textoPlano, textoLimpio, imagenUrl, enlaces, youtubeUrl } =
+      analizarContenidoEditor(mensajeNoticia);
+
+    if (
+      !textoPlano &&
+      imagenNoticia.length === 0 &&
+      imagenRutaNoticia.length === 0
+    ) {
       return;
     }
 
-    console.log("Mensaje original:", mensajeNoticia);
-    const mensajeNoticiaInicial = mensajeNoticia;
-    const mensajeNoticiaNormal =
-      typeof mensajeNoticia === "string"
-        ? mensajeNoticia.replace(/<.*?>/g, "")
-        : "";
-
-    console.log("Mensaje normal:", mensajeNoticia);
-
-    const urls = mensajeNoticiaNormal.match(regexUrl) || [];
-    const imagenUrl = [];
-    const enlaces = [];
-    const youtubeUrl = [];
-
-    urls.forEach((url) => {
-      if (urlExtensions.test(url)) {
-        imagenUrl.push(url);
-      } else if (youtubeRegex.test(url)) {
-        youtubeUrl.push(url);
-      } else {
-        enlaces.push(url);
-      }
-    });
-
-    console.log("URLs:", urls);
-
-    const combinedRegex = new RegExp(
-      `${regexUrl.source}|${urlExtensions.source}|${youtubeRegex.source}`,
-      "gi"
+    const media = extraerMediaDesdeRutas(
+      imagenRutaNoticia,
+      imagenUrl,
+      youtubeUrl,
     );
 
-    if (!mensajeNoticia || typeof mensajeNoticia === "object") {
-      mensajeNoticia = " ";
-    }
-
-    const texto = mensajeNoticia.replace(combinedRegex, "").trim();
-
-    console.log("Texto:", texto);
-    console.log("Imágenes:", imagenUrl);
-    console.log("Enlaces:", enlaces);
-    console.log("YouTube:", youtubeUrl);
-
-    console.log("ImagenesRuta:", imagenRutaNoticia);
-    console.log("Imagen:", imagenNoticia);
-
     try {
-      const formData = new FormData();
-      formData.append("mensaje", texto);
-      formData.append("nombreImagen", nombreImagen);
-      formData.append("imagenUrl", JSON.stringify(imagenUrl));
-      formData.append("enlaces", JSON.stringify(enlaces));
-      formData.append("youtubeUrl", JSON.stringify(youtubeUrl));
-      formData.append("imagenesRuta", JSON.stringify(imagenRutaNoticia));
+      setEnviandoNoticia(true);
+      const payload = {
+        descripcion_noticia: textoLimpio,
+        fecha: new Date().toISOString().slice(0, 10),
+        enlace: enlaces[0] || null,
+        imagen: media.imagen,
+        video: media.video,
+        urlVideo: media.urlVideo,
+      };
 
-      imagenNoticia.forEach((archivo, index) => {
-        formData.append("imagenes", archivo);
-      });
+      await axios.post("/API/noticias", payload);
+      await mutate("/API/noticias");
 
-      const respuestaNoticiaEnviada = await axios.post(
-        "../API/noticias",
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      console.log(respuestaNoticiaEnviada);
-
-      const respuesta = respuestaNoticiaEnviada.data;
-
-      setNoticia((prevNoticia) => {
-        const nuevasNoticias = respuesta;
-        console.log(nuevasNoticias);
-        return nuevasNoticias.sort((a, b) => b.id_noticia - a.id_noticia);
-      });
-    } catch (error) {
-      console.error("Error al enviar la publicación:", error);
-    } finally {
-      setNombreImagenNoticia([]);
+      setNombreImagenNoticia("");
       setImagenNoticia([]);
       setMensajeNoticia("");
       setImagenRutaNoticia([]);
+      setImagenesPorExcesoNoticias(12);
       setInterructorNoticia(true);
+      setResetNoticiaKey((prev) => prev + 1);
+    } catch (error) {
+      console.error(
+        "Error al enviar la noticia:",
+        error?.response?.status,
+        error?.response?.data?.error || error.message,
+      );
+    } finally {
+      setEnviandoNoticia(false);
     }
   };
 
-  const enviarPost = async (mensaje) => {
-    const regexUrl = /(https?:\/\/[^\s]+)/g;
-    const urlExtensions = /\.(jpeg|jpg|gif|png|bmp|webp)(\?.*)?$/i;
-    const youtubeRegex =
-      /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.?be)\/.+$/;
+  const enviarPost = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
 
-    if (typeof mensaje === "object") {
+    const { textoPlano, textoLimpio, imagenUrl, enlaces, youtubeUrl } =
+      analizarContenidoEditor(mensaje);
+
+    if (!textoPlano && imagen.length === 0 && imagenesRuta.length === 0) {
       return;
     }
 
-    console.log("Mensaje original:", mensaje);
-    const mensajePost = mensaje;
-    const mensajePostNormal =
-      typeof mensaje === "string" ? mensaje.replace(/<.*?>/g, "") : "";
-
-    console.log("Mensaje normal:", mensajePostNormal);
-
-    const urls = mensajePostNormal.match(regexUrl) || [];
-    const imagenUrl = [];
-    const enlaces = [];
-    const youtubeUrl = [];
-
-    urls.forEach((url) => {
-      if (urlExtensions.test(url)) {
-        imagenUrl.push(url);
-      } else if (youtubeRegex.test(url)) {
-        youtubeUrl.push(url);
-      } else {
-        enlaces.push(url);
-      }
-    });
-
-    console.log("URLs:", urls);
-
-    const combinedRegex = new RegExp(
-      `${regexUrl.source}|${urlExtensions.source}|${youtubeRegex.source}`,
-      "gi"
-    );
-
-    if (!mensaje || typeof mensaje === "object") {
-      mensaje = " ";
-    }
-
-    const texto = mensaje.replace(combinedRegex, "").trim();
-
-    console.log("Texto:", texto);
-    console.log("Imágenes:", imagenUrl);
-    console.log("Enlaces:", enlaces);
-    console.log("YouTube:", youtubeUrl);
-
-    console.log("ImagenesRuta:", imagenesRuta);
-    console.log("Imagen:", imagen);
+    const media = extraerMediaDesdeRutas(imagenesRuta, imagenUrl, youtubeUrl);
 
     try {
-      const formData = new FormData();
-      formData.append("mensaje", texto);
-      formData.append("nombreImagen", nombreImagen);
-      formData.append("imagenUrl", JSON.stringify(imagenUrl));
-      formData.append("enlaces", JSON.stringify(enlaces));
-      formData.append("youtubeUrl", JSON.stringify(youtubeUrl));
-      formData.append("imagenesRuta", JSON.stringify(imagenesRuta));
+      setEnviandoPost(true);
+      const payload = {
+        descripcion_publicacion: textoLimpio,
+        fecha: new Date().toISOString().slice(0, 10),
+        enlace: enlaces[0] || null,
+        imagen: media.imagen,
+        video: media.video,
+        urlVideo: media.urlVideo,
+      };
 
-      imagen.forEach((archivo, index) => {
-        formData.append("imagenes", archivo);
-      });
+      await axios.post("/API/publicaciones", payload);
+      await mutate("/API/publicaciones");
 
-      const respuestaPostEnviado = await axios.post(
-        "../API/publicaciones",
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      console.log(respuestaPostEnviado);
-
-      const respuesta = respuestaPostEnviado.data;
-
-      setPost((prevPosts) => {
-        const postNuevos = respuesta;
-        console.log(postNuevos);
-        return postNuevos.sort((a, b) => b.id_publicacion - a.id_publicacion);
-      });
-    } catch (error) {
-      console.error("Error al enviar la publicación:", error);
-    } finally {
-      setNombreImagen([]);
+      setNombreImagen("");
       setImagen([]);
       setMensaje("");
       setImagenesRuta([]);
+      setImagenesPorExceso(12);
       setInterructor(true);
+      setResetPostKey((prev) => prev + 1);
+    } catch (error) {
+      console.error(
+        "Error al enviar la publicación:",
+        error?.response?.status,
+        error?.response?.data?.error || error.message,
+      );
+    } finally {
+      setEnviandoPost(false);
     }
   };
 
+  const [nombreDeUsuario, setNombreDeUsuario] = useState("");
   useEffect(() => {
-    enviarPost();
-  }, []);
-
-  const enviarComentarioTecla = (event) => {
-    if (
-      event.key === "Enter" &&
-      mensaje.replace(/[\n\r]/g, "").trim().length > 0 &&
-      !event.shiftKey
-    ) {
-      event.preventDefault();
-      handleSubmit(enviarPost)();
+    if (!usuario) {
+      setNombreDeUsuario("");
+      return;
     }
-  };
-
-  const [nombreDeUsuario, setNombreDeUsuario] = useState();
-  useEffect(() => {
-    if (!usuario) return;
-
-    const nombreCompleto = usuario.nombreCompletoUsuario;
-    const nombreApellido = nombreCompleto ? nombreCompleto.split(" ") : [];
-
-    const nombreDeUsuario = `${nombreApellido[0] ? nombreApellido[0] : ""} ${
-      nombreApellido[2] ? nombreApellido[2] : ""
-    }`;
-    setNombreDeUsuario(nombreDeUsuario);
+    setNombreDeUsuario(formatearPrimerNombreYApellido(usuario));
   }, [usuario]);
 
-  const [publicacionBorrada, setPublicacionBorrada] = useState();
-
-  const actualizadorPublicacion = (enviandoBorrado) => {
-    setPublicacionBorrada(enviandoBorrado);
-  };
-
-  const publicaciones = async () => {
-    try {
-      const respuestaPost = await axios.get("../API/publicaciones");
-      const respuestaPrimera = respuestaPost.data;
-      setPost((prevPosts) => {
-        const postNuevos = respuestaPrimera;
-        console.log(postNuevos);
-        return postNuevos.sort((a, b) => b.id_publicacion - a.id_publicacion);
-      });
-    } catch (error) {
-      console.error(error);
+  const actualizadorPublicacion = (enviandoBorrado, idBorrado) => {
+    if (idBorrado) {
+      setPost((prev) =>
+        prev.filter(
+          (item) =>
+            Number(item.id_publicacion ?? item.id) !== Number(idBorrado),
+        ),
+      );
     }
+    mutate("/API/publicaciones");
   };
 
-  const theFetcher = (url) =>
-    fetch(`http://localhost:3000/API/publicaciones`).then((res) => res.json());
-
-  const { data: posters } = useSWR(
-    `http://localhost:3000/API/publicaciones`,
-    theFetcher
-  );
+  const { data: posters } = useSWR("/API/publicaciones", fetcher);
 
   useEffect(() => {
-    publicaciones();
-  }, [publicacionBorrada, posters]);
+    if (!Array.isArray(posters)) return;
+    const ordenados = [...posters].sort(
+      (a, b) => b.id_publicacion - a.id_publicacion,
+    );
+    setPost(ordenados);
+  }, [posters]);
 
-  const [noticiaBorrada, setNoticiaBorrada] = useState();
-
-  const actualizadorNoticia = (enviandoBorrado) => {
-    setNoticiaBorrada(enviandoBorrado);
-  };
-
-  const noticias = async () => {
-    try {
-      const respuestaPost = await axios.get("../API/noticias");
-      const respuestaPrimera = respuestaPost.data;
-      setNoticia((prevPosts) => {
-        const postNuevos = respuestaPrimera;
-        console.log(postNuevos);
-        return postNuevos.sort((a, b) => b.id_noticia - a.id_noticia);
-      });
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setImagenesPorExcesoNoticias(0);
+  const actualizadorNoticia = (enviandoBorrado, idBorrado) => {
+    if (idBorrado) {
+      setNoticia((prev) =>
+        prev.filter(
+          (item) => Number(item.id_noticia ?? item.id) !== Number(idBorrado),
+        ),
+      );
     }
+    mutate("/API/noticias");
   };
 
-  const theFetcherNoticia = (url) =>
-    fetch(`http://localhost:3000/API/noticias`).then((res) => res.json());
-
-  const { data: noticiasActual } = useSWR(
-    `http://localhost:3000/API/noticias`,
-    theFetcherNoticia
-  );
+  const { data: noticiasActual } = useSWR("/API/noticias", fetcher);
 
   useEffect(() => {
-    noticias();
-  }, [noticiaBorrada, noticiasActual]);
+    if (!Array.isArray(noticiasActual)) return;
+    const ordenadas = [...noticiasActual].sort(
+      (a, b) => b.id_noticia - a.id_noticia,
+    );
+    setNoticia(ordenadas);
+  }, [noticiasActual]);
+
+  const textoSinEtiquetas =
+    typeof mensaje === "string" ? mensaje.replace(/<[^>]*>/g, "").trim() : "";
+  const puedeEnviarPost =
+    !enviandoPost && (textoSinEtiquetas.length > 0 || !interructor);
+
+  const textoNoticiaSinEtiquetas =
+    typeof mensajeNoticia === "string"
+      ? mensajeNoticia.replace(/<[^>]*>/g, "").trim()
+      : "";
+  const puedeEnviarNoticia =
+    !enviandoNoticia &&
+    (textoNoticiaSinEtiquetas.length > 0 || !interructorNoticia);
+
+  const puedePublicarNoticias =
+    usuario !== null && usuario?.idRol !== 2 && usuario?.idRol !== 3;
+
+  const idUsuarioActual = Number(usuario?.idPersona ?? usuario?.id_persona);
+  const versionUsuario =
+    Number.isInteger(idUsuarioActual) && idUsuarioActual > 0
+      ? versionFotoPorPersona[idUsuarioActual] || 0
+      : 0;
+  const srcAvatarUsuario = normalizarFoto(
+    usuario?.fotoPerfil ?? usuario?.foto_perfil,
+    versionUsuario,
+  );
 
   return (
-    <>
-      <head>
-        <title>Noticias - EpíComputers</title>
-        <link rel="icon" href="./IMG/IconoNoLineal.png" />
-      </head>
-      <body id={stylesNoticias.body}>
-        <header className={stylesNoticias.header}>
-          <Link className={stylesNoticias.enlaceNormal} href={"/"}>
-            <h1 className={stylesNoticias.tituloHeader}>EpíComputers</h1>
-          </Link>
-          <section className={stylesNoticias.seccionEnlace}>
-            {usuario ? (
-              <>
-                <Link
-                  className={`${stylesNoticias.enlace} ${stylesNoticias.usuarioPerfil} ${stylesNoticias.enlacePersonalizado}`}
-                  href="/perfil"
-                  style={{ border: "none" }}
-                >
-                  <Image
-                    className={stylesNoticias.imagenes}
-                    width={35}
-                    height={20}
-                    src={
-                      usuario?.fotoPerfil
-                        ? usuario.fotoPerfil
-                        : "/IMG/epigrafe73.png"
-                    }
-                    alt={
-                      nombreImagen
-                        ? nombreImagen
-                        : "Imagen de Perfil Por Defecto"
-                    }
-                  />
-                  <section style={{ wordBreak: "keep-all" }}>
-                    <section>{nombreDeUsuario}</section>
-                    <section>{usuario.correoElectronicoDeUsuario}</section>
-                  </section>
-                </Link>
-                <button
-                  className={`${stylesNoticias.enlace} ${stylesNoticias.usuarioPerfil} ${stylesNoticias.enlacePersonalizado}`}
-                  onClick={() => cerrarPerfil()}
-                >
-                  <section>Cerrar Sesión</section>
-                </button>
-              </>
-            ) : (
-              <>
-                <Link className={stylesNoticias.enlace} href="/iniciar_sesion">
-                  Iniciar Sesión
-                </Link>
-                <Link className={stylesNoticias.enlace} href="/registro">
-                  Registrarse
-                </Link>
-              </>
-            )}
-          </section>
-        </header>
-        <main>
-          <section className={stylesNoticias.main}>
-            <section
-              style={{
-                width: "34rem",
-                position: "sticky",
-                top: "1%",
-                left: "1%",
-              }}
-            >
-              <section
-                className={stylesNoticias.seccionSecundaria}
-                style={{ width: "100%" }}
+    <section className={stylesNoticias.contenedorGeneral}>
+      <header className={stylesNoticias.header}>
+        <Link className={stylesNoticias.enlaceNormal} href="/">
+          <h1 className={stylesNoticias.tituloHeader}>EpíComputers</h1>
+        </Link>
+
+        <section className={stylesNoticias.seccionEnlace}>
+          {usuario ? (
+            <>
+              <Link
+                className={`${stylesNoticias.enlace} ${stylesNoticias.usuarioPerfil}`}
+                href="/perfil"
               >
-                <section
-                  className={stylesNoticias.seccionAjustes}
-                  style={{ width: "100%", margin: "0" }}
-                >
-                  <h1 style={{ textAlign: "center", padding: "1rem" }}>
-                    Índice
-                  </h1>
+                <Image
+                  className={stylesNoticias.imagenes}
+                  width={36}
+                  height={36}
+                  src={srcAvatarUsuario}
+                  alt={nombreDeUsuario || "Imagen de Perfil Por Defecto"}
+                  unoptimized
+                />
+                <section className={stylesNoticias.usuarioDatos}>
+                  <span>{nombreDeUsuario}</span>
+                  <span className={stylesNoticias.usuarioCorreo}>
+                    {usuario.correoElectronicoDeUsuario}
+                  </span>
                 </section>
-              </section>
-              <section
-                className={stylesNoticias.seccionSecundaria}
-                style={{ width: "100%", padding: "2%" }}
+              </Link>
+              <button
+                type="button"
+                className={`${stylesNoticias.enlace} ${stylesNoticias.usuarioPerfil}`}
+                onClick={cerrarPerfil}
               >
-                <section className={stylesNoticias.seccionAjustes}>
-                  <section className={stylesNoticias.seccionFlex}>
-                    <section
-                      className={`${stylesNoticias.seccionEnlace} ${stylesNoticias.seccionEnlaceAumentada}`}
-                      style={{
-                        width: "100%",
-                        display: "flex",
-                        flexDirection: "column",
-                        rowGap: "1rem",
-                      }}
+                Cerrar Sesión
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className={stylesNoticias.enlace} href="/iniciar_sesion">
+                Iniciar Sesión
+              </Link>
+              <Link className={stylesNoticias.enlace} href="/registro">
+                Registrarse
+              </Link>
+            </>
+          )}
+        </section>
+      </header>
+
+      <main className={stylesNoticias.mainPrincipal}>
+        <section className={stylesNoticias.main}>
+          <section className={stylesNoticias.barraLateralIzquierda}>
+            <section className={stylesNoticias.seccionSecundaria}>
+              <h2 className={stylesNoticias.tituloIndice}>Índice</h2>
+            </section>
+
+            <section className={stylesNoticias.seccionSecundaria}>
+              <section className={stylesNoticias.seccionAjustes}>
+                <section className={stylesNoticias.seccionFlex}>
+                  <nav
+                    aria-label="Secciones de navegación"
+                    className={stylesNoticias.seccionEnlaceAumentada}
+                  >
+                    <Link
+                      className={`${stylesNoticias.enlace} ${stylesNoticias.enlaceIndice}`}
+                      href="/"
                     >
-                      <Link className={stylesNoticias.enlace} href="/">
-                        Inicio
-                      </Link>
-                      <Link className={stylesNoticias.enlace} href="/noticias">
-                        Noticias
-                      </Link>
-                      <Link
-                        className={stylesNoticias.enlace}
-                        href="/sobre_nosotros"
-                      >
-                        Sobre Nosotros
-                      </Link>
-                      <Link
-                        className={stylesNoticias.enlace}
-                        href="/contactanos"
-                      >
-                        Contáctanos
-                      </Link>
-                    </section>
-                  </section>
+                      Página Principal
+                    </Link>
+                    <Link
+                      className={`${stylesNoticias.enlace} ${stylesNoticias.enlaceIndice} ${stylesNoticias.enlaceActivo}`}
+                      href="/noticias"
+                    >
+                      Noticias
+                    </Link>
+                    <Link
+                      className={`${stylesNoticias.enlace} ${stylesNoticias.enlaceIndice}`}
+                      href="/sobre_nosotros"
+                    >
+                      Sobre Nosotros
+                    </Link>
+                    <Link
+                      className={`${stylesNoticias.enlace} ${stylesNoticias.enlaceIndice}`}
+                      href="/contactanos"
+                    >
+                      Contáctanos
+                    </Link>
+                  </nav>
                 </section>
               </section>
             </section>
-            <section className={stylesNoticias.seccionCentral}>
-              <section className={stylesNoticias.seccionPrincipal}>
-                {usuario ? (
-                  <section className={stylesNoticias.seccionGrid}>
-                    <h1>Pública Algo...</h1>
-                    <section className={stylesNoticias.seccionPost}>
-                      <form
-                        className={stylesNoticias.formulario}
-                        encType="multipart/form-data"
-                        onSubmit={handleSubmit(enviarPost)}
-                      >
-                        <section className="App">
-                          <Tiptap setDescription={setMensaje} />
-                        </section>
-                        <button
-                          onClick={() => enviarPost(mensaje)}
-                          disabled={
-                            (!mensaje ||
-                              mensaje.replace(/[\n\r]/g, "").trim().length <=
-                                0) &&
-                            interructor
-                          }
-                          className={`${stylesNoticias.enlace} ${stylesNoticias.botonEnviar}`}
-                          type="submit"
-                        >
-                          Enviar
-                        </button>
-                      </form>
-                      {imagen.length > 0 && (
-                        <section
-                          className={stylesNoticias.lineaPunteada}
-                        ></section>
-                      )}
-                      <section className={stylesNoticias.seccionGridImagenes}>
-                        {imagen && (
-                          <section
-                            className={stylesNoticias.seccionGridImagenes}
-                          >
-                            {imagen.map((archivo, index) => (
-                              <section
-                                key={index}
-                                className={stylesNoticias.imagen}
-                              >
-                                {archivo.name.includes(".mp4") ? (
-                                  <video
-                                    className={stylesNoticias.imagen}
-                                    alt={`${index + 1}`}
-                                    src={URL.createObjectURL(archivo)}
-                                    controls
-                                  ></video>
-                                ) : (
-                                  <img
-                                    style={{ height: "100%" }}
-                                    className={stylesNoticias.imagen}
-                                    alt={`${index + 1}`}
-                                    src={URL.createObjectURL(archivo)}
-                                  />
-                                )}
-                              </section>
-                            ))}
-                          </section>
-                        )}
+          </section>
+
+          <section className={stylesNoticias.seccionCentral}>
+            <section className={stylesNoticias.seccionPrincipal}>
+              {usuario ? (
+                <section className={stylesNoticias.seccionGrid}>
+                  <h2
+                    className={`${stylesNoticias.tituloSeccion} ${
+                      usuario ? stylesNoticias.logueado : ""
+                    }`.trim()}
+                  >
+                    Publica Algo...
+                  </h2>
+
+                  <section className={stylesNoticias.seccionPost}>
+                    <form
+                      className={stylesNoticias.formulario}
+                      onSubmit={enviarPost}
+                    >
+                      <section className={stylesNoticias.editorContenedor}>
+                        <Tiptap
+                          resetKey={resetPostKey}
+                          setDescription={setMensaje}
+                        />
                       </section>
-                      {imagen.length > 0 && (
+
+                      <button
+                        disabled={!puedeEnviarPost}
+                        className={`${stylesNoticias.enlace} ${stylesNoticias.botonEnviar}  ${stylesNoticias.botonCompleto}`}
+                        type="submit"
+                      >
+                        {enviandoPost ? "Enviando..." : "Enviar"}
+                      </button>
+                    </form>
+
+                    {previewsPost.length > 0 && (
+                      <>
+                        <section className={stylesNoticias.lineaPunteada} />
+                        <section className={stylesNoticias.seccionGridImagenes}>
+                          {previewsPost.map((item, index) => (
+                            <section
+                              key={`${item.url}-${index}`}
+                              className={stylesNoticias.imagen}
+                            >
+                              {item.isVideo ? (
+                                <video
+                                  className={stylesNoticias.medioPreview}
+                                  src={item.url}
+                                  controls
+                                />
+                              ) : (
+                                <img
+                                  className={stylesNoticias.medioPreview}
+                                  alt={`Vista previa ${index + 1}`}
+                                  src={item.url}
+                                />
+                              )}
+                            </section>
+                          ))}
+                        </section>
+
                         <section
                           className={stylesNoticias.seccionImagenAdvertencia}
                         >
@@ -700,11 +687,11 @@ const Noticias = () => {
                             Solo Se Puede Agregar 12 Archivos
                           </p>
                           <p
-                            className={`${
-                              imagenesPorExceso == "0"
-                                ? `${stylesNoticias.parrafoAdvertencia}`
-                                : `${stylesNoticias.parrafoImagen}`
-                            }`}
+                            className={
+                              imagenesPorExceso === 0
+                                ? stylesNoticias.parrafoAdvertencia
+                                : stylesNoticias.parrafoImagen
+                            }
                           >
                             Puede Agregar:{" "}
                             {imagenesPorExceso < 10
@@ -713,173 +700,129 @@ const Noticias = () => {
                             Archivos Más
                           </p>
                         </section>
-                      )}
-                    </section>
-                    <section className={stylesNoticias.lineaPunteada}></section>
-                    <section className={stylesNoticias.seccionElementos}>
-                      <section
-                        className={stylesNoticias.item}
-                        style={{ padding: "1%", columnGap: "1rem" }}
-                      >
-                        <label
-                          className={stylesNoticias.inputFile}
-                          htmlFor="imagen"
-                        ></label>
-                        <input
-                          id="imagen"
-                          multiple
-                          accept=".png, .mp4, .gif, .apng, .jpg, .jpeg"
-                          onChange={agregarArchivo}
-                          type="file"
-                        />
-                        {temaActual && (
-                          <Image
-                            width={30}
-                            height={30}
-                            src={
-                              temaActual === "oscuro"
-                                ? `/plus-solid-black.svg`
-                                : `/plus-solid-white.svg`
-                            }
-                            alt="Agregar Imagen"
-                          />
-                        )}
-                        <h1 style={{ margin: "0" }}>Agregar Archivo</h1>
-                      </section>
-                      {/*<section className={stylesNoticias.item}>Cajas</section>
-                      <section className={stylesNoticias.item}>Cajas</section>
-                      <section className={stylesNoticias.item}>Cajas</section>
-                         */}
-                    </section>
+                      </>
+                    )}
                   </section>
-                ) : (
-                  <section className={stylesNoticias.seccionGrid}>
-                    <h1
-                      style={{
-                        textAlign: "center",
-                        fontSize: "28px",
-                        margin: "0",
-                      }}
-                    >
-                      Inicie Sesión o Regístrese Para Hacer Publicaciones
-                    </h1>
-                  </section>
-                )}
-              </section>
 
-              {post && (
+                  <section className={stylesNoticias.lineaPunteada} />
+
+                  <section className={stylesNoticias.seccionElementos}>
+                    <section className={stylesNoticias.item}>
+                      <label
+                        className={stylesNoticias.inputFile}
+                        htmlFor="imagen"
+                      />
+                      <input
+                        id="imagen"
+                        multiple
+                        accept=".png, .mp4, .gif, .apng, .jpg, .jpeg"
+                        onChange={agregarArchivo}
+                        type="file"
+                      />
+                      <Image
+                        width={28}
+                        height={28}
+                        src={
+                          temaActual === "oscuro"
+                            ? "/plus-solid-white.svg"
+                            : "/plus-solid-black.svg"
+                        }
+                        alt="Agregar Archivo"
+                      />
+                      <h3 className={stylesNoticias.tituloAgregar}>
+                        Agregar Archivo
+                      </h3>
+                    </section>
+                  </section>
+                </section>
+              ) : (
+                <section className={stylesNoticias.seccionGrid}>
+                  <h2 className={stylesNoticias.tituloSeccion}>
+                    Inicie Sesión o Regístrese Para Hacer Publicaciones
+                  </h2>
+                </section>
+              )}
+            </section>
+
+            {post.length > 0 && (
+              <section className={stylesNoticias.bloqueFeed}>
                 <Post
                   post={post}
                   nombreDeUsuario={nombreDeUsuario}
                   usuario={usuario}
                   enviandoBorrado={actualizadorPublicacion}
                 />
-              )}
-            </section>
-            <section
-              style={{
-                width: "34rem",
-                right: "0.8%",
-                top: "1%",
-                position: "sticky",
-              }}
-            >
-              <section
-                className={stylesNoticias.seccionSecundaria}
-                style={{ width: "100%" }}
-              >
-                <section
-                  className={stylesNoticias.seccionAjustes}
-                  style={{ width: "100%", margin: "0" }}
-                >
-                  <h1 style={{ textAlign: "center", padding: "1rem 0" }}>
-                    Noticias
-                  </h1>
-                </section>
               </section>
-              <section
-                className={stylesNoticias.seccionSecundaria}
-                style={{
-                  width: "100%",
-                  padding: "2%",
-                  padding: "2%",
-                  height: `${imagenesPorExcesoNoticias >= 2 ? "91vh" : "auto"}`,
-                  overflowY: "auto",
-                }}
-              >
-                <section className={stylesNoticias.seccionAjustes}>
-                  <section className={stylesNoticias.seccionFlex}>
-                    {usuario && usuario?.idRol !== 2 && usuario?.idRol !== 3 ? (
-                      <section
-                        className={stylesNoticias.seccionGrid}
-                        style={{ width: "auto" }}
-                      >
-                        <h1 style={{ textAlign: "center" }}>
-                          Publicar Noticias
-                        </h1>
-                        <section className={stylesNoticias.seccionPost}>
-                          <form
-                            className={stylesNoticias.formulario}
-                            encType="multipart/form-data"
-                            onSubmit={handleSubmit(enviarNoticia)}
-                            style={{ flexFlow: "column wrap", rowGap: "1rem" }}
-                          >
-                            <section className="App" style={{ width: "100%" }}>
-                              <Tiptap setDescription={setMensajeNoticia} />
-                            </section>
-                            <button
-                              onClick={() => enviarNoticia(mensajeNoticia)}
-                              disabled={
-                                (!mensajeNoticia ||
-                                  mensajeNoticia.replace(/[\n\r]/g, "").trim()
-                                    .length <= 0) &&
-                                interructorNoticia
-                              }
-                              className={`${stylesNoticias.enlace} ${stylesNoticias.botonEnviar}`}
-                              style={{ width: "100%" }}
-                              type="submit"
-                            >
-                              Publicar Noticia
-                            </button>
-                          </form>
-                          {imagenNoticia.length > 0 && (
-                            <section
-                              className={stylesNoticias.lineaPunteada}
-                            ></section>
-                          )}
-                          <section
-                            className={stylesNoticias.seccionGridImagenes}
-                            style={{ overflowY: "auto" }}
-                          >
-                            {imagenNoticia && (
-                              <section
-                                className={stylesNoticias.seccionGridImagenes}
-                              >
-                                {imagenNoticia.map((archivo, index) => (
-                                  <section
-                                    key={index}
-                                    className={stylesNoticias.imagen}
-                                  >
-                                    {archivo.name.includes(".mp4") ? (
-                                      <video
-                                        className={stylesNoticias.imagen}
-                                        alt={`${index + 1}`}
-                                        src={URL.createObjectURL(archivo)}
-                                        controls
-                                      ></video>
-                                    ) : (
-                                      <img
-                                        className={stylesNoticias.imagen}
-                                        alt={`${index + 1}`}
-                                        src={URL.createObjectURL(archivo)}
-                                      />
-                                    )}
-                                  </section>
-                                ))}
-                              </section>
-                            )}
+            )}
+          </section>
+
+          <section className={stylesNoticias.barraLateralDerecha}>
+            <section className={stylesNoticias.seccionSecundaria}>
+              <section className={stylesNoticias.seccionAjustes}>
+                <h2 className={stylesNoticias.tituloIndice}>Noticias</h2>
+              </section>
+            </section>
+
+            <section className={stylesNoticias.seccionSecundaria}>
+              <section className={stylesNoticias.seccionAjustes}>
+                <section className={stylesNoticias.seccionFlex}>
+                  {puedePublicarNoticias ? (
+                    <section className={stylesNoticias.seccionGrid}>
+                      <h3 className={stylesNoticias.tituloNoticiaLateral}>
+                        Publicar Noticias
+                      </h3>
+
+                      <section className={stylesNoticias.seccionPost}>
+                        <form
+                          className={stylesNoticias.formularioColumna}
+                          onSubmit={enviarNoticia}
+                        >
+                          <section className={stylesNoticias.editorContenedor}>
+                            <Tiptap
+                              resetKey={resetNoticiaKey}
+                              setDescription={setMensajeNoticia}
+                            />
                           </section>
-                          {imagenNoticia.length > 0 && (
+
+                          <button
+                            disabled={!puedeEnviarNoticia}
+                            className={`${stylesNoticias.enlace} ${stylesNoticias.botonEnviar} ${stylesNoticias.botonCompleto}`}
+                            type="submit"
+                          >
+                            {enviandoNoticia
+                              ? "Publicando..."
+                              : "Publicar Noticia"}
+                          </button>
+                        </form>
+
+                        {previewsNoticia.length > 0 && (
+                          <>
+                            <section className={stylesNoticias.lineaPunteada} />
+                            <section
+                              className={stylesNoticias.seccionGridImagenes}
+                            >
+                              {previewsNoticia.map((item, index) => (
+                                <section
+                                  key={`${item.url}-${index}`}
+                                  className={stylesNoticias.imagen}
+                                >
+                                  {item.isVideo ? (
+                                    <video
+                                      className={stylesNoticias.medioPreview}
+                                      src={item.url}
+                                      controls
+                                    />
+                                  ) : (
+                                    <img
+                                      className={stylesNoticias.medioPreview}
+                                      alt={`Vista previa noticia ${index + 1}`}
+                                      src={item.url}
+                                    />
+                                  )}
+                                </section>
+                              ))}
+                            </section>
+
                             <section
                               className={
                                 stylesNoticias.seccionImagenAdvertencia
@@ -889,11 +832,11 @@ const Noticias = () => {
                                 Solo Se Puede Agregar 12 Archivos
                               </p>
                               <p
-                                className={`${
-                                  imagenesPorExcesoNoticias == "0"
-                                    ? `${stylesNoticias.parrafoAdvertencia}`
-                                    : `${stylesNoticias.parrafoImagen}`
-                                }`}
+                                className={
+                                  imagenesPorExcesoNoticias === 0
+                                    ? stylesNoticias.parrafoAdvertencia
+                                    : stylesNoticias.parrafoImagen
+                                }
                               >
                                 Puede Agregar:{" "}
                                 {imagenesPorExcesoNoticias < 10
@@ -902,93 +845,64 @@ const Noticias = () => {
                                 Archivos Más
                               </p>
                             </section>
-                          )}
-                        </section>
-                        <section
-                          className={stylesNoticias.lineaPunteada}
-                        ></section>
-                        <section className={stylesNoticias.seccionElementos}>
-                          <section className={stylesNoticias.item}>
-                            <label
-                              className={stylesNoticias.inputFile}
-                              htmlFor="imagenNoticia"
-                            ></label>
-                            <input
-                              id="imagenNoticia"
-                              multiple
-                              accept=".png, .mp4, .gif, .apng, .jpg, .jpeg"
-                              onChange={agregarImagenNoticia}
-                              type="file"
-                            />
-                            {temaActual && (
-                              <section
-                                style={{
-                                  display: "flex",
-                                  justifyContent: "space-around",
-                                  alignItems: "center",
-                                  width: "100%",
-                                }}
-                              >
-                                <Image
-                                  width={20}
-                                  height={20}
-                                  src={
-                                    temaActual === "oscuro"
-                                      ? `/plus-solid-black.svg`
-                                      : `/plus-solid-white.svg`
-                                  }
-                                  alt="Agregar Imagen"
-                                />
-                                <h1 style={{ fontSize: "27px", margin: "0" }}>
-                                  Agregar Archivo
-                                </h1>
-                              </section>
-                            )}
-                          </section>
+                          </>
+                        )}
+                      </section>
+
+                      <section className={stylesNoticias.lineaPunteada} />
+
+                      <section className={stylesNoticias.seccionElementos}>
+                        <section className={stylesNoticias.item}>
+                          <label
+                            className={stylesNoticias.inputFile}
+                            htmlFor="imagenNoticia"
+                          />
+                          <input
+                            id="imagenNoticia"
+                            multiple
+                            accept=".png, .mp4, .gif, .apng, .jpg, .jpeg"
+                            onChange={agregarImagenNoticia}
+                            type="file"
+                          />
+                          <Image
+                            width={22}
+                            height={22}
+                            src={
+                              temaActual === "oscuro"
+                                ? "/plus-solid-white.svg"
+                                : "/plus-solid-black.svg"
+                            }
+                            alt="Agregar Archivo"
+                          />
+                          <h4 className={stylesNoticias.tituloAgregar}>
+                            Agregar Archivo
+                          </h4>
                         </section>
                       </section>
-                    ) : (
-                      <h2
-                        style={{
-                          textAlign: "center",
-                        }}
-                      >
-                        Aún No Hay Noticias Disponibles.
-                      </h2>
-                    )}
-                  </section>
-                </section>
-                <section
-                  style={{
-                    display: `${noticia.length === 0 ? "none" : ""}`,
-                    overflowY: "auto",
-                    height: `${
-                      usuario?.idRol === 2
-                        ? "76vh"
-                        : usuario?.idRol === 1
-                        ? "40vh"
-                        : "76vh"
-                    }`,
-                    position: "relative",
-                    marginTop: "2%",
-                    overflowX: "hidden",
-                  }}
-                >
-                  {noticia && (
-                    <NoticiasPublicadas
-                      noticia={noticia}
-                      nombreDeUsuario={nombreDeUsuario}
-                      usuario={usuario}
-                      enviandoBorrado={actualizadorNoticia}
-                    />
+                    </section>
+                  ) : (
+                    <h3 className={stylesNoticias.mensajeVacio}>
+                      Aún No Hay Noticias Disponibles.
+                    </h3>
                   )}
                 </section>
               </section>
+
+              {noticia.length > 0 && (
+                <section className={stylesNoticias.listaNoticiasScroll}>
+                  <NoticiasPublicadas
+                    noticia={noticia}
+                    nombreDeUsuario={nombreDeUsuario}
+                    usuario={usuario}
+                    enviandoBorrado={actualizadorNoticia}
+                  />
+                </section>
+              )}
             </section>
           </section>
-        </main>
-      </body>
-    </>
+        </section>
+      </main>
+    </section>
   );
 };
 

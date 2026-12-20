@@ -1,66 +1,84 @@
-import { serialize } from "cookie";
-import { sign, verify } from "jsonwebtoken";
 import { NextResponse } from "next/server";
-import { cmsConexion } from "@/db/database";
 import { promises as fs } from "fs";
 import path from "path";
-import { hash, compare } from "bcryptjs";
+import crypto from "crypto";
+
+const TIPOS_PERMITIDOS = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "video/mp4",
+]);
+
+function sanitizarNombreArchivo(nombreOriginal) {
+  const base = path.basename(String(nombreOriginal || "archivo"));
+  const limpio = base.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const unico = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  return `${unico}-${limpio}`;
+}
+
+async function guardarArchivosEnCarpeta(archivos, subcarpetaPublica) {
+  const rutasGuardadas = [];
+  if (!Array.isArray(archivos) || archivos.length === 0) {
+    return rutasGuardadas;
+  }
+
+  const carpetaFisica = path.join(process.cwd(), "public", subcarpetaPublica);
+  await fs.mkdir(carpetaFisica, { recursive: true });
+
+  for (const item of archivos) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      typeof item.arrayBuffer !== "function"
+    ) {
+      continue;
+    }
+
+    if (typeof item.size === "number" && item.size === 0) {
+      continue;
+    }
+
+    if (item.type && !TIPOS_PERMITIDOS.has(item.type)) {
+      continue;
+    }
+
+    const nombreSeguro = sanitizarNombreArchivo(item.name);
+    const destinoFisico = path.join(carpetaFisica, nombreSeguro);
+    const bytes = await item.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+
+    await fs.writeFile(destinoFisico, buffer);
+    rutasGuardadas.push(path.posix.join("/", subcarpetaPublica, nombreSeguro));
+  }
+
+  return rutasGuardadas;
+}
 
 export const POST = async (request) => {
   try {
     const formData = await request.formData();
     const imagenes = formData.getAll("imagenes");
     const imagenesNoticias = formData.getAll("imagenesNoticias");
-    console.log(imagenesNoticias);
-    console.log(imagenes);
-    const rutasImagenes = [];
-    const rutasImagenesNoticias = [];
 
-    if (imagenesNoticias) {
-      for (const imagenNoticia of imagenesNoticias) {
-        const bytes = await imagenNoticia.arrayBuffer();
-        const buffer = Buffer.from(bytes);
+    const [rutasImagenes, rutasImagenesNoticias] = await Promise.all([
+      guardarArchivosEnCarpeta(imagenes, "FotosenPublicaciones"),
+      guardarArchivosEnCarpeta(imagenesNoticias, "FotosenNoticias"),
+    ]);
 
-        const fileName = imagenNoticia.name;
-        const filePath = path.posix.join(
-          process.cwd(),
-          "public/FotosenNoticias",
-          fileName
-        );
-
-        await fs.writeFile(filePath, buffer);
-
-        const fotoPublicacion = path.posix.join("/FotosenNoticias", fileName);
-
-        rutasImagenesNoticias.push(fotoPublicacion);
-      }
-    }
-
-    for (const imagen of imagenes) {
-      const bytes = await imagen.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-
-      const fileName = imagen.name;
-      const filePath = path.posix.join(
-        process.cwd(),
-        "public/FotosEnPublicaciones",
-        fileName
-      );
-
-      await fs.writeFile(filePath, buffer);
-
-      const fotoPublicacion = path.posix.join(
-        "/FotosEnPublicaciones",
-        fileName
-      );
-
-      rutasImagenes.push(fotoPublicacion);
-    }
-    console.log(rutasImagenesNoticias);
-    console.log(rutasImagenes);
-    return NextResponse.json({rutasImagenes, rutasImagenesNoticias});
+    return NextResponse.json(
+      {
+        rutasImagenes,
+        rutasImagenesNoticias,
+      },
+      { status: 200 },
+    );
   } catch (error) {
-    console.error("Error processing images:", error);
-    return NextResponse.error();
+    console.error("Error procesando imágenes:", error);
+    return NextResponse.json(
+      { error: "Error al procesar y guardar las imágenes." },
+      { status: 500 },
+    );
   }
 };

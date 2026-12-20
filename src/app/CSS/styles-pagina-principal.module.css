@@ -1,0 +1,380 @@
+.contenedorGeneral {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+  color: #f4f4f6;
+}
+
+.contenedorGeneral::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(
+      circle at 80% 20%,
+      rgba(255, 82, 46, 0.22),
+      transparent 45%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(10, 10, 14, 0.58) 0%,
+      rgba(10, 10, 14, 0.78) 100%
+    ),
+    url("/LunaLava.png") center center / cover no-repeat;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Cabecera */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: rgba(14, 14, 18, 0.78);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0.75rem 2rem;
+}
+
+.tituloHeader {
+  margin: 0;
+  font-size: clamp(1.2rem, 2vw, 1.65rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #ffffff 0%, #ff7a45 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.enlaceNormal {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.seccionEnlace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.seccionEnlaceAumentada {
+  gap: 1.15rem;
+}
+
+.enlace {
+  color: #f4f4f6;
+  text-decoration: none;
+  font-size: 0.925rem;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background-color: rgba(255, 255, 255, 0.04);
+  border-radius: 8px;
+  padding: 0.45rem 0.9rem;
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+.enlace:hover {
+  background-color: #ff5a2a;
+  border-color: #ff5a2a;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.usuarioPerfil {
+  border-color: rgba(255, 122, 69, 0.35);
+  background-color: rgba(255, 122, 69, 0.08);
+  padding: 0.35rem 0.75rem;
+  text-align: left;
+}
+
+.usuarioPerfil:hover {
+  background-color: rgba(255, 122, 69, 0.22);
+  border-color: #ff7a45;
+  color: #ffffff;
+}
+
+.usuarioDatos {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  font-size: 0.82rem;
+}
+
+.usuarioCorreo {
+  opacity: 0.78;
+  font-size: 0.75rem;
+}
+
+.imagenes {
+  width: 36px;
+  height: 36px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 122, 69, 0.7);
+  flex-shrink: 0;
+}
+
+/* Contenedor central (centrado puro con Grid) */
+.main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 2rem 1.25rem;
+}
+
+.seccionSecundariaAjuste {
+  width: 100%;
+  max-width: 1260px;
+  display: grid;
+  place-items: center;
+}
+
+.seccionPrincipal {
+  background-color: rgba(246, 246, 248, 0.94);
+  color: #141418;
+  border: 1px solid rgba(20, 20, 24, 0.1);
+  border-radius: 18px;
+  padding: clamp(1.5rem, 3.5vw, 2.75rem);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.seccionFlexPrincipal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: clamp(1.75rem, 4vw, 3.5rem);
+  min-height: 26rem;
+}
+
+.secctionInformacion {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 1.15rem;
+}
+
+.insigniaHero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0.38rem 0.8rem 0.32rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background-color: rgba(255, 90, 42, 0.14);
+  color: #c93b12;
+  border: 1px solid rgba(255, 90, 42, 0.3);
+}
+
+.tituloSeccion {
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(1.35rem, 2.1vw, 1.95rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.seccionElementos {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.marcoImagen {
+  width: 100%;
+  max-width: 540px;
+  padding: 0.5rem;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 90, 42, 0.35),
+    rgba(20, 20, 24, 0.08)
+  );
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.22);
+}
+
+.elemento {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 13px;
+  object-fit: cover;
+}
+
+/* Acciones de edición */
+.accionesEdicion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+}
+
+.botonEditar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(20, 20, 24, 0.22);
+  background-color: rgba(255, 255, 255, 0.7);
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
+}
+
+.botonEditar:hover {
+  background-color: rgba(255, 90, 42, 0.14);
+  transform: translateY(-1px);
+}
+
+.botonGuardar {
+  padding: 0.58rem 1.25rem;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, #d9381e 0%, #8f1414 100%);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(143, 20, 20, 0.32);
+  transition:
+    filter 180ms ease,
+    transform 180ms ease;
+}
+
+.botonGuardar:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.botonGuardar:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Modo oscuro */
+@media (prefers-color-scheme: dark) {
+  .seccionPrincipal {
+    background-color: rgba(18, 18, 23, 0.92);
+    color: #f4f4f6;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  }
+
+  .insigniaHero {
+    background-color: rgba(255, 122, 69, 0.16);
+    color: #ff9468;
+    border-color: rgba(255, 122, 69, 0.32);
+  }
+
+  .marcoImagen {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 122, 69, 0.42),
+      rgba(255, 255, 255, 0.06)
+    );
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+  }
+
+  .botonEditar {
+    border-color: rgba(255, 255, 255, 0.22);
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .botonEditar:hover {
+    background-color: rgba(255, 122, 69, 0.2);
+  }
+}
+
+/* Tablets y pantallas medianas */
+@media (max-width: 1000px) {
+  .seccionFlexPrincipal {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    gap: 2rem;
+  }
+  .header {
+    position: static;
+    padding: 0.75rem 1rem;
+    justify-content: center;
+  }
+  .marcoImagen {
+    max-width: 480px;
+  }
+}
+
+/* Teléfonos */
+@media (max-width: 640px) {
+  .header {
+    position: static;
+    padding: 0.75rem 1rem;
+    justify-content: center;
+  }
+
+  .seccionEnlace,
+  .seccionEnlaceAumentada {
+    width: 100%;
+    gap: 0.5rem;
+  }
+
+  .main {
+    padding: 0.75rem;
+  }
+
+  .seccionPrincipal {
+    padding: 1.15rem;
+    border-radius: 14px;
+  }
+
+  .botonGuardar {
+    width: 100%;
+  }
+}

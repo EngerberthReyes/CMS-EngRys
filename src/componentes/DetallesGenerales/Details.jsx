@@ -1,16 +1,13 @@
 import parse from "html-react-parser";
-import stylesInicio from "../../app/CSS/styles-inicio.module.css";
+import stylesPaginaPrincipal from "../../app/CSS/styles-pagina-principal.module.css";
 
 const Details = ({ description }) => {
   return (
     <>
       <section className="ProseMirror">
-        <p
-          className={stylesInicio.tituloSeccion}
-          style={{ fontSize: "19px", textAlign: "center" }}
-        >
+        <section className={stylesPaginaPrincipal.contenidoTexto}>
           {parse(description)}
-        </p>
+        </section>
       </section>
     </>
   );

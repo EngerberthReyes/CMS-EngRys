@@ -2,307 +2,247 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
-import "./CSS/App.css";
-import Details from "@/componentes/tiptap/DetailsDos";
-import { Tiptap } from "@/componentes/tiptap/TipTap";
-import { useRouter } from "next/navigation";
-import stylesInicio from "./CSS/styles-inicio.module.css";
-import useSWR from "swr";
+import "./CSS/aplicacion.css";
+import DetallesInicio from "@/componentes/DetallesGenerales/DetallesInicio";
+import stylesPaginaPrincipal from "./CSS/styles-pagina-principal.module.css";
+import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 
-const Inicio = () => {
-  console.log("Nuevo Mensaje");
-  const [usuario, setUsuario] = useState();
-  const [perfilCerrado, setPerfilCerrado] = useState(false);
-  const [imagen, setImagen] = useState();
-  const [interruptorCambio, setInterruptorCambio] = useState(false);
-  const [nombreImagen, setNombreImagen] = useState();
+const PaginaPrincipal = () => {
+  const [usuario, setUsuario] = useState(null);
   const [description, setDescription] = useState("");
-  const enrutadorMaster = useRouter();
+  const [descripcionInicial, setDescripcionInicial] = useState("");
+  const [editandoDescripcion, setEditandoDescripcion] = useState(false);
+  const [guardando, setGuardando] = useState(false);
 
-  const obtenerPerfil = async () => {
-    if (perfilCerrado) {
-      return;
-    }
-
+  const obtenerPerfil = useCallback(async () => {
     try {
-      const respuesta = await axios.get("./API/perfil");
-      console.log(respuesta);
-      const usuarioActivo = respuesta.data.sesionUsuario;
-      setUsuario(usuarioActivo);
+      const respuesta = await axios.get("/API/perfil");
+      setUsuario(respuesta.data?.sesionUsuario ?? null);
     } catch (error) {
-      console.log(error);
+      console.error("Error al obtener el perfil:", error);
+      setUsuario(null);
     }
-  };
+  }, []);
+
+  const obtenerDescripcionInicial = useCallback(async () => {
+    try {
+      const respuesta = await axios.get("/API/descripcionInicial/1");
+      const contenido =
+        respuesta.data?.[0]?.contenido ??
+        respuesta.data?.contenido ??
+        respuesta.data?.[0]?.descripcion ??
+        respuesta.data?.descripcion ??
+        "";
+      const textoSeguro = typeof contenido === "string" ? contenido : "";
+      setDescripcionInicial(textoSeguro);
+      setDescription(textoSeguro);
+    } catch (error) {
+      console.error("Error al obtener la descripción inicial:", error);
+    }
+  }, []);
 
   useEffect(() => {
     obtenerPerfil();
-  }, []);
+    obtenerDescripcionInicial();
+  }, [obtenerPerfil, obtenerDescripcionInicial]);
 
   const cerrarPerfil = async () => {
     try {
-      const respuesta = await axios.get("./API/cerrarPerfil");
-      setPerfilCerrado(true);
-    } catch (error) {
-      console.log(error);
-    } finally {
+      await axios.get("/API/cerrarPerfil");
+      setUsuario(null);
       window.location.reload();
-    }
-  };
-
-  const [nombreDeUsuario, setNombreDeUsuario] = useState();
-  useEffect(() => {
-    if (!usuario) return;
-
-    const nombreCompleto = usuario.nombreCompletoUsuario;
-    const nombreApellido = nombreCompleto ? nombreCompleto.split(" ") : [];
-
-    const nombreDeUsuario = `${nombreApellido[0] ? nombreApellido[0] : ""} ${
-      nombreApellido[2] ? nombreApellido[2] : ""
-    }`;
-    setNombreDeUsuario(nombreDeUsuario);
-  }, [usuario]);
-
-  const cambiarElemento = () => {
-    setInterruptorCambio(true);
-  };
-
-  const [descripcionInicialModificacion, setDescripcionInicialModificacion] =
-    useState("");
-  const [descripcionInicialPersonal, setDescripcionInicialPersonal] =
-    useState("");
-  const [editorDescripcionInicial, setEditorDescripcionInicial] =
-    useState(false);
-
-  const obtenerDescripcionInicialPersonal = async () => {
-    try {
-      if (descripcionInicialPersonal === "") {
-        console.log(setEditorDescripcionInicial);
-        const obtenerDescripcionInicial = await axios.get(
-          "/API/descripcionInicial/1"
-        );
-        setDescripcionInicialModificacion(
-          obtenerDescripcionInicial.data[0].contenido
-        );
-        console.log(obtenerDescripcionInicial);
-      }
-      console.log(description);
-      if (descripcionInicialModificacion) {
-        const respuestaDescripcionInicial = await axios.put(
-          "/API/descripcionInicial/1",
-          {
-            description,
-          }
-        );
-
-        console.log(respuestaDescripcionInicial.data[0].contenido);
-        setDescripcionInicialModificacion(respuestaDescripcionInicial.data);
-        console.log(respuestaDescripcionInicial.data);
-      }
     } catch (error) {
-      console.log(error);
-    } finally {
-      if (descripcionInicialPersonal || descripcionInicialModificacion) {
-        window.location.reload();
-      }
-      setInterruptorCambio(false);
+      console.error("Error al cerrar sesión:", error);
     }
   };
 
-  useEffect(() => {
-    obtenerDescripcionInicialPersonal();
-  }, []);
+  const alternarEdicion = () => {
+    if (editandoDescripcion) {
+      setDescription(descripcionInicial);
+    } else {
+      setDescription(descripcionInicial);
+    }
+    setEditandoDescripcion((prev) => !prev);
+  };
+
+  const guardarDescripcionInicial = async () => {
+    try {
+      setGuardando(true);
+      const respuesta = await axios.put("/API/descripcionInicial/1", {
+        description,
+      });
+      const actualizadoRaw =
+        respuesta.data?.[0]?.contenido ??
+        respuesta.data?.contenido ??
+        respuesta.data?.[0]?.descripcion ??
+        respuesta.data?.descripcion ??
+        description;
+      const actualizado =
+        typeof actualizadoRaw === "string" ? actualizadoRaw : description;
+
+      setDescripcionInicial(actualizado);
+      setDescription(actualizado);
+      setEditandoDescripcion(false);
+    } catch (error) {
+      console.error("Error al guardar la descripción:", error);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const partesNombre = usuario?.nombreCompletoUsuario
+    ? usuario.nombreCompletoUsuario.trim().split(/\s+/)
+    : [];
+  const nombreCorto =
+    partesNombre.length > 0
+      ? `${partesNombre[0]} ${partesNombre[2] ?? partesNombre[1] ?? ""}`.trim()
+      : "";
+
+  const puedeEditar =
+    usuario !== null && usuario?.idRol !== 2 && usuario?.idRol !== 3;
 
   return (
-    <>
-      <head>
-        <title>EpíComputers</title>
-        <link rel="icon" href="./IMG/IconoNoLineal.png" type="Image/png" />
-      </head>
-      <body id={stylesInicio.body}>
-        <header className={stylesInicio.header}>
-          <Link className={stylesInicio.enlaceNormal} href={"/"}>
-            <h1 className={stylesInicio.tituloHeader}>EpíComputers</h1>
-          </Link>
-          <section
-            className={`${stylesInicio.seccionEnlace} ${stylesInicio.seccionEnlaceAumentada}`}
-          >
-            <Link className={stylesInicio.enlace} href="/noticias">
-              Noticias
-            </Link>
-            <Link className={stylesInicio.enlace} href="/sobre_nosotros">
-              Sobre Nosotros
-            </Link>
-            <Link className={stylesInicio.enlace} href="/contactanos">
-              Contáctanos
-            </Link>
-          </section>
-          <section className={stylesInicio.seccionEnlace}>
-            {usuario ? (
-              <>
-                <Link
-                  className={`${stylesInicio.enlace} ${stylesInicio.usuarioPerfil}`}
-                  style={{ border: "none" }}
-                  href="/perfil"
-                >
-                  <Image
-                    className={stylesInicio.imagenes}
-                    width={35}
-                    height={20}
-                    src={
-                      usuario?.fotoPerfil
-                        ? usuario.fotoPerfil
-                        : "/IMG/epigrafe73.png"
-                    }
-                    alt={
-                      nombreImagen
-                        ? nombreImagen
-                        : "Imagen de Perfil Por Defecto"
-                    }
-                  />
-                  <section>
-                    <section>{nombreDeUsuario}</section>
-                    <section>{usuario.correoElectronicoDeUsuario}</section>
-                  </section>
-                </Link>
-                <button
-                  className={`${stylesInicio.enlace} ${stylesInicio.usuarioPerfil}`}
-                  onClick={() => cerrarPerfil()}
-                >
-                  <section>Cerrar Sesión</section>
-                </button>
-              </>
-            ) : (
-              <>
-                <Link className={stylesInicio.enlace} href="/iniciar_sesion">
-                  Iniciar Sesión
-                </Link>
-                <Link className={stylesInicio.enlace} href="/registro">
-                  Registrarse
-                </Link>
-              </>
-            )}
-          </section>
-        </header>
-        <main
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "85vh",
-          }}
+    <section className={stylesPaginaPrincipal.contenedorGeneral}>
+      <header className={stylesPaginaPrincipal.header}>
+        <Link className={stylesPaginaPrincipal.enlaceNormal} href="/">
+          <h1 className={stylesPaginaPrincipal.tituloHeader}>EpíComputers</h1>
+        </Link>
+
+        <nav
+          aria-label="Navegación principal"
+          className={`${stylesPaginaPrincipal.seccionEnlace} ${stylesPaginaPrincipal.seccionEnlaceAumentada}`}
         >
-          <section
-            className={`${stylesInicio.main} ${stylesInicio.seccionSecundariaAjuste}`}
-          >
-            <section
-              className={`${stylesInicio.seccionPrincipal} ${stylesInicio.seccionSecundariaAjuste}`}
-            >
-              <section
-                className={stylesInicio.seccionFlexPrincipal}
-                style={{ columnGap: "2rem" }}
+          <Link className={stylesPaginaPrincipal.enlace} href="/noticias">
+            Noticias
+          </Link>
+          <Link className={stylesPaginaPrincipal.enlace} href="/sobre_nosotros">
+            Sobre Nosotros
+          </Link>
+          <Link className={stylesPaginaPrincipal.enlace} href="/contactanos">
+            Contáctanos
+          </Link>
+        </nav>
+
+        <section className={stylesPaginaPrincipal.seccionEnlace}>
+          {usuario ? (
+            <>
+              <Link
+                className={`${stylesPaginaPrincipal.enlace} ${stylesPaginaPrincipal.usuarioPerfil}`}
+                href="/perfil"
               >
-                <section
-                  className={stylesInicio.secctionInformacion}
-                  style={{
-                    width: "100%",
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    rowGap: "5%",
-                  }}
-                >
-                  <h1
-                    className={stylesInicio.tituloSeccion}
-                    style={{ textAlign: "center" }}
-                  >
-                    La PC Gamer de Tus Sueños - EpíComputers
-                  </h1>
-
-                  {interruptorCambio ? (
-                    <section className="App">
-                      <Tiptap setDescription={setDescription} />
-                    </section>
-                  ) : (
-                    <Details
-                      description={
-                        descripcionInicialModificacion
-                          ? descripcionInicialModificacion
-                          : descripcionInicialModificacion
-                      }
-                    />
-                  )}
-                  {usuario?.idRol !== 2 &&
-                    usuario?.idRol !== 3 &&
-                    usuario !== undefined && (
-                      <>
-                        <label
-                          style={{
-                            position: "relative",
-                            height: "0",
-                            top: "0",
-                            left: "0",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <section
-                            className={stylesInicio.seccionBlanco}
-                            style={{
-                              position: "relative",
-                              height: "0",
-                              top: "0",
-                              left: "0",
-                              cursor: "pointer",
-                            }}
-                          >
-                            <Image
-                              className={stylesInicio.icono_edit}
-                              onClick={() => cambiarElemento()}
-                              width={20}
-                              height={20}
-                              src={`/editar-theme-black.svg`}
-                              alt="Cambiar Descripción Inicial"
-                            />
-                          </section>
-                        </label>
-
-                        <button
-                          style={{
-                            position: "fixed",
-                            padding: "1%",
-                            left: "2rem",
-                            bottom: "1rem",
-                            zIndex: "1000",
-                            background: "#610c0cbf",
-                          }}
-                          className={stylesInicio.seccionElemento}
-                          onClick={() => obtenerDescripcionInicialPersonal()}
-                        >
-                          Guardar Cambios
-                        </button>
-                      </>
-                    )}
+                <Image
+                  className={stylesPaginaPrincipal.imagenes}
+                  width={36}
+                  height={36}
+                  src={usuario?.fotoPerfil || "/Imagenes/epigrafe73.png"}
+                  alt={nombreCorto || "Imagen de perfil"}
+                />
+                <section className={stylesPaginaPrincipal.usuarioDatos}>
+                  <span>{nombreCorto}</span>
+                  <span className={stylesPaginaPrincipal.usuarioCorreo}>
+                    {usuario.correoElectronicoDeUsuario}
+                  </span>
                 </section>
-                <section className={stylesInicio.seccionElementos}>
-                  <section>
-                    <Image
-                      className={stylesInicio.elemento}
-                      src={"/IMG/PCGamer.png"}
-                      width={900}
-                      height={720}
-                      alt={"Imagen"}
+              </Link>
+
+              <button
+                type="button"
+                className={`${stylesPaginaPrincipal.enlace} ${stylesPaginaPrincipal.usuarioPerfil}`}
+                onClick={cerrarPerfil}
+              >
+                Cerrar Sesión
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                className={stylesPaginaPrincipal.enlace}
+                href="/iniciar_sesion"
+              >
+                Iniciar Sesión
+              </Link>
+              <Link className={stylesPaginaPrincipal.enlace} href="/registro">
+                Registrarse
+              </Link>
+            </>
+          )}
+        </section>
+      </header>
+
+      <main className={stylesPaginaPrincipal.main}>
+        <section className={stylesPaginaPrincipal.seccionSecundariaAjuste}>
+          <section className={stylesPaginaPrincipal.seccionPrincipal}>
+            <section className={stylesPaginaPrincipal.seccionFlexPrincipal}>
+              <section className={stylesPaginaPrincipal.secctionInformacion}>
+                <span className={stylesPaginaPrincipal.insigniaHero}>
+                  Equipos a medida
+                </span>
+
+                <h2 className={stylesPaginaPrincipal.tituloSeccion}>
+                  La PC Gamer de Tus Sueños - EpíComputers
+                </h2>
+
+                {editandoDescripcion ? (
+                  <section className="App">
+                    <Tiptap
+                      setDescription={setDescription}
+                      initialContent={description}
                     />
                   </section>
+                ) : (
+                  <DetallesInicio descripcion={descripcionInicial} />
+                )}
+
+                {puedeEditar && (
+                  <section className={stylesPaginaPrincipal.accionesEdicion}>
+                    <button
+                      type="button"
+                      className={stylesPaginaPrincipal.botonEditar}
+                      onClick={alternarEdicion}
+                      aria-label="Cambiar descripción inicial"
+                    >
+                      <Image
+                        width={18}
+                        height={18}
+                        src="/editar-theme-black.svg"
+                        alt="Editar"
+                      />
+                      <span>{editandoDescripcion ? "Cancelar" : "Editar"}</span>
+                    </button>
+
+                    {editandoDescripcion && (
+                      <button
+                        type="button"
+                        className={stylesPaginaPrincipal.botonGuardar}
+                        onClick={guardarDescripcionInicial}
+                        disabled={guardando}
+                      >
+                        {guardando ? "Guardando..." : "Guardar Cambios"}
+                      </button>
+                    )}
+                  </section>
+                )}
+              </section>
+
+              <section className={stylesPaginaPrincipal.seccionElementos}>
+                <section className={stylesPaginaPrincipal.marcoImagen}>
+                  <Image
+                    className={stylesPaginaPrincipal.elemento}
+                    src="/Imagenes/PCGamer.png"
+                    width={900}
+                    height={720}
+                    alt="PC Gamer armada por EpíComputers"
+                  />
                 </section>
               </section>
             </section>
           </section>
-        </main>
-      </body>
-    </>
+        </section>
+      </main>
+    </section>
   );
 };
 
-export default Inicio;
+export default PaginaPrincipal;

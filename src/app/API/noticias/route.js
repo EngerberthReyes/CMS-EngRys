@@ -1,168 +1,261 @@
-import { serialize } from "cookie";
-import { sign, verify } from "jsonwebtoken";
 import { NextResponse } from "next/server";
-import { cmsConexion } from "@/db/database";
-import { promises as fs } from "fs";
-import path from "path";
-import { hash, compare } from "bcryptjs";
+import { verify } from "jsonwebtoken";
+import { consultar } from "@/mysql/base-de-datos";
+
+const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
+const DB_CMS = process.env.DB_CMS_NAME || "cms";
+
+function extraerFilas(resultado) {
+  if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
+    return resultado[0];
+  }
+  return Array.isArray(resultado) ? resultado : [];
+}
+
+function extraerInsertId(resultado) {
+  if (resultado && typeof resultado === "object" && "insertId" in resultado) {
+    return resultado.insertId;
+  }
+  if (Array.isArray(resultado)) {
+    const primero = resultado.find(
+      (item) => item && typeof item === "object" && "insertId" in item,
+    );
+    if (primero) return primero.insertId;
+  }
+  return null;
+}
+
+function emitirEventoWs(payload) {
+  if (typeof globalThis.__cmsWsBroadcast === "function") {
+    try {
+      globalThis.__cmsWsBroadcast(payload);
+    } catch (err) {
+      console.error("Error al emitir evento WebSocket de noticias:", err);
+    }
+  }
+}
+
+function verificarPermisoEscritura(request) {
+  const cookieValue = request.cookies.get("cookieInformacion")?.value;
+  if (!cookieValue) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "No autenticado: falta cookie de sesión." },
+        { status: 401 },
+      ),
+    };
+  }
+
+  let payload;
+  try {
+    payload = verify(cookieValue, JWT_SECRET);
+  } catch {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Sesión inválida o expirada." },
+        { status: 401 },
+      ),
+    };
+  }
+
+  const idUsuario = payload?.idPersona ?? payload?.id_persona ?? null;
+  const rol = Number(payload?.idRol ?? payload?.id_rol);
+  const puedeEscribir =
+    Boolean(idUsuario) && !Number.isNaN(rol) && rol !== 2 && rol !== 3;
+
+  if (!puedeEscribir) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "No tienes permiso para gestionar noticias." },
+        { status: 403 },
+      ),
+    };
+  }
+
+  return { payload, idUsuario };
+}
+
+function limpiarTexto(valor) {
+  if (typeof valor !== "string") return null;
+  const trimmed = valor.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function extraerRutaMedia(valor) {
+  if (!valor) return null;
+  if (typeof valor === "string") {
+    return limpiarTexto(valor);
+  }
+  if (typeof valor === "object" && typeof valor.name === "string") {
+    return null;
+  }
+  return null;
+}
+
+async function leerDatosNoticia(request) {
+  const contentType = request.headers.get("content-type") || "";
+
+  if (contentType.includes("multipart/form-data")) {
+    const formData = await request.formData();
+    const descripcionRaw =
+      formData.get("descripcion_noticia") ??
+      formData.get("contenido") ??
+      formData.get("descripcion") ??
+      formData.get("titulo");
+
+    const fechaRaw = formData.get("fecha");
+    const enlaceRaw = formData.get("enlace");
+    const imagenRaw = formData.get("imagen") ?? formData.get("url_imagen");
+    const urlVideoRaw = formData.get("urlVideo") ?? formData.get("url_video");
+    const videoRaw = formData.get("video");
+
+    return {
+      descripcionNoticia: limpiarTexto(
+        typeof descripcionRaw === "string" ? descripcionRaw : "",
+      ),
+      fecha: limpiarTexto(typeof fechaRaw === "string" ? fechaRaw : ""),
+      enlace: limpiarTexto(typeof enlaceRaw === "string" ? enlaceRaw : ""),
+      imagen: extraerRutaMedia(imagenRaw),
+      urlVideo: extraerRutaMedia(urlVideoRaw),
+      video: extraerRutaMedia(videoRaw),
+    };
+  }
+
+  const body = await request.json();
+  const descripcionRaw =
+    body?.descripcion_noticia ??
+    body?.contenido ??
+    body?.descripcion ??
+    body?.titulo;
+
+  return {
+    descripcionNoticia: limpiarTexto(
+      typeof descripcionRaw === "string" ? descripcionRaw : "",
+    ),
+    fecha: limpiarTexto(typeof body?.fecha === "string" ? body.fecha : ""),
+    enlace: limpiarTexto(typeof body?.enlace === "string" ? body.enlace : ""),
+    imagen: extraerRutaMedia(body?.imagen ?? body?.url_imagen),
+    urlVideo: extraerRutaMedia(body?.urlVideo ?? body?.url_video),
+    video: extraerRutaMedia(body?.video),
+  };
+}
 
 export const GET = async () => {
   try {
-    const respuestaPublicacion = `SELECT
-        notic.id_noticia,
-        p.nombre,
-        p.apellido,
-        p.fotoPerfil,
-        notic.id_persona,
-        notic.descripcion_noticia as mensaje, 
-        notic.fecha as fecha, 
-        notic.enlace as enlaces, 
-        notic.imagen as imagen, 
-        notic.video as imagenes,
-        notic.urlVideo as youtubeUrl
-    FROM
-        noticias AS notic
-    JOIN
-        personas AS p ON notic.id_persona = p.id_persona;
+    const sql = `
+      SELECT
+        n.id_noticia,
+        n.id_persona,
+        n.descripcion_noticia,
+        n.fecha,
+        n.enlace,
+        n.imagen,
+        n.urlVideo,
+        n.video,
+        pe.nombre,
+        pe.apellido,
+        pe.fotoPerfil AS fotoPerfil
+      FROM noticias n
+      LEFT JOIN personas pe ON n.id_persona = pe.id_persona
+      ORDER BY n.id_noticia DESC;
     `;
+    const rawResultado = await consultar(DB_CMS, sql);
+    const filas = extraerFilas(rawResultado);
 
-    const enviandoPublicaciones = await cmsConexion.query(respuestaPublicacion);
-
-    console.log(enviandoPublicaciones);
-
-    const publicacionesConImagenesParseadas = enviandoPublicaciones.map(
-      (noticia) => {
-        let imagen = null;
-        let enlaces = null;
-        let youtubeUrl = null;
-        try {
-          imagen = noticia.imagen ? JSON.parse(noticia.imagen) : null;
-          enlaces = noticia.enlaces ? JSON.parse(noticia.enlaces) : null;
-          youtubeUrl = noticia.youtubeUrl
-            ? JSON.parse(noticia.youtubeUrl)
-            : null;
-        } catch (error) {
-          console.error("Error parsing JSON:", error);
-        }
-        return { ...noticia, imagen, enlaces, youtubeUrl };
-      }
-    );
-
-    console.log(publicacionesConImagenesParseadas);
-    return NextResponse.json(publicacionesConImagenesParseadas);
+    return NextResponse.json(filas, { status: 200 });
   } catch (error) {
-    console.error(error);
-    return new NextResponse("Error interno del servidor", { status: 500 });
+    console.error("Error en GET de noticias:", error);
+    return NextResponse.json(
+      { error: "Error interno del servidor al obtener noticias." },
+      { status: 500 },
+    );
   }
 };
 
 export const POST = async (request) => {
   try {
-    const formData = await request.formData();
-    let mensaje = formData.get("mensaje");
-    const enlaces = formData.getAll("enlaces");
-    const youtubeUrl = formData.get("youtubeUrl");
-    const imagen = formData.getAll("imagenes");
-    const imagenesRuta = formData.getAll("imagenesRuta");
+    const { idUsuario, errorResponse } = verificarPermisoEscritura(request);
+    if (errorResponse) {
+      return errorResponse;
+    }
 
-    const enlaceValor = enlaces ? enlaces : null;
-    const imagenValor = imagen && imagen.length > 0 ? imagen : null;
-    const videoValor = imagen.includes(".mp4") && imagen ? imagen : null;
-    let youtubeUrlValor =
-      youtubeUrl && youtubeUrl.length > 0 ? youtubeUrl : null;
+    const { descripcionNoticia, fecha, enlace, imagen, urlVideo, video } =
+      await leerDatosNoticia(request);
 
-      console.log(imagenValor)
-
-    const fechaActual = () => {
-      const ahora = new Date();
-      const year = ahora.getFullYear();
-      const mes = String(ahora.getMonth() + 1).padStart(2, "0");
-      const dia = String(ahora.getDate()).padStart(2, "0");
-      return `${year}-${mes}-${dia}`;
-    };
-
-    const fecha = fechaActual();
-    const mensajeSinEtiquetas = mensaje.replace(/<.*?>/g, "");
-
-    const cookieValue = request.cookies.get("cookieInformacion")?.value;
-    if (!cookieValue) {
-      throw new Error(
-        "La cookie 'cookieInformacion' no se encontró en la solicitud."
+    if (!descripcionNoticia) {
+      return NextResponse.json(
+        { error: "La descripción de la noticia es obligatoria." },
+        { status: 400 },
       );
     }
 
-    const verificacionCookie = verify(cookieValue, "secret");
+    const fechaFinal = fecha || new Date().toISOString().slice(0, 10);
 
-    const consultaPerfil = `SELECT id_persona FROM personas WHERE id_persona = ?;`;
-    const recoleccionId = await cmsConexion.query(consultaPerfil, [
-      verificacionCookie.idPersona,
-    ]);
-
-    const idPersona = recoleccionId[0].id_persona;
-
-    const imagenesRutaJson = imagenesRuta[0]
-      ? JSON.parse(imagenesRuta[0])
-      : null;
-
-      console.log(imagenesRuta)
-
-    const consultaPublicacion = `INSERT INTO noticias (
-        id_persona, descripcion_noticia, fecha, enlace, imagen, video, urlVideo
-      ) VALUES (?, ?, ?, ?, ?, ?, ?);`;
-
-    const respuestaPublicacionEnviada = await cmsConexion.query(
-      consultaPublicacion,
-      [
-        idPersona,
-        mensaje,
+    const sqlInsert = `
+      INSERT INTO noticias (
+        id_persona,
+        descripcion_noticia,
         fecha,
-        enlaceValor,
-        JSON.stringify(imagenesRutaJson),
-        videoValor,
-        youtubeUrlValor,
-      ]
+        enlace,
+        imagen,
+        urlVideo,
+        video
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?);
+    `;
+
+    const rawInsert = await consultar(DB_CMS, sqlInsert, [
+      idUsuario,
+      descripcionNoticia,
+      fechaFinal,
+      enlace,
+      imagen,
+      urlVideo,
+      video,
+    ]);
+    const idNoticia = extraerInsertId(rawInsert);
+
+    const filasAutor = extraerFilas(
+      await consultar(
+        DB_CMS,
+        "SELECT nombre, apellido, fotoPerfil FROM personas WHERE id_persona = ? LIMIT 1;",
+        [idUsuario],
+      ),
     );
+    const autor = filasAutor[0] || {};
 
-    const respuestaPublicacion = `SELECT
-      notic.id_noticia, 
-      p.nombre,
-      p.apellido,
-      p.fotoPerfil,
-      notic.id_persona,
-      notic.descripcion_noticia AS mensaje, 
-      notic.fecha AS fecha, 
-      notic.enlace AS enlaces, 
-      notic.imagen AS imagen, 
-      notic.video AS imagenes,
-      notic.urlVideo AS youtubeUrl
-    FROM
-      noticias AS notic
-    JOIN
-      personas AS p ON notic.id_persona = p.id_persona;`;
+    const noticiaCreada = {
+      id_noticia: idNoticia,
+      id_persona: idUsuario,
+      descripcion_noticia: descripcionNoticia,
+      fecha: fechaFinal,
+      enlace,
+      imagen,
+      urlVideo,
+      video,
+      nombre: autor.nombre ?? null,
+      apellido: autor.apellido ?? null,
+      fotoPerfil: autor.fotoPerfil ?? null,
+    };
 
-    const enviandoPublicaciones = await cmsConexion.query(respuestaPublicacion);
+    emitirEventoWs({
+      type: "noticia_creada",
+      id_noticia: idNoticia,
+      noticia: noticiaCreada,
+    });
 
-    const publicacionesConImagenesParseadas = enviandoPublicaciones.map(
-      (noticia) => {
-        let imagen = null;
-        let enlaces = null;
-        let youtubeUrl = null;
-        try {
-          imagen = noticia.imagen ? JSON.parse(noticia.imagen) : null;
-          enlaces = noticia.enlaces ? JSON.parse(noticia.enlaces) : null;
-          youtubeUrl = noticia.youtubeUrl
-            ? JSON.parse(noticia.youtubeUrl)
-            : null;
-        } catch (error) {
-          console.error("Error parsing JSON:", error);
-        }
-        return { ...noticia, imagen, enlaces, youtubeUrl };
-      }
+    return NextResponse.json(
+      {
+        creado: true,
+        ...noticiaCreada,
+      },
+      { status: 201 },
     );
-
-    return NextResponse.json(publicacionesConImagenesParseadas);
   } catch (error) {
-    console.error(error);
-    return new NextResponse("Error interno del servidor", { status: 500 });
+    console.error("Error en POST de noticias:", error);
+    return NextResponse.json(
+      { error: "Error interno del servidor al crear la noticia." },
+      { status: 500 },
+    );
   }
 };

@@ -1,89 +1,129 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
-import { cmsConexion } from "@/db/database";
-import { hash, compare } from "bcryptjs";
+import { consultar } from "@/mysql/base-de-datos";
 
-export const GET = async () => {
-  try {
-    const { nombre, asunto, mensaje, correo, telefono } = await request.json();
-    console.log(nombre, asunto, mensaje, correo, telefono);
-  } catch (error) {
-    NextResponse.json(
-      {
-        error: error,
-      },
-      { status: 500 }
+const DB_CMS = process.env.DB_CMS_NAME || "cms";
+const MAIL_DESTINO =
+  process.env.MAIL_TO || process.env.MAIL_USERNAME || "engerberthr73@gmail.com";
+
+function extraerFilas(resultado) {
+  if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
+    return resultado[0];
+  }
+  return Array.isArray(resultado) ? resultado : [];
+}
+
+function esCorreoValido(correo) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+}
+
+function crearTransportadorGmail() {
+  const user = process.env.MAIL_USERNAME;
+  const clientId = process.env.OAUTH_CLIENTID;
+  const clientSecret = process.env.OAUTH_CLIENT_SECRET;
+  const refreshToken = process.env.OAUTH_REFRESH_TOKEN;
+  const accessToken = process.env.OAUTH_ACCESS_TOKEN;
+
+  if (!user || !clientId || !clientSecret || !refreshToken) {
+    throw new Error(
+      "Faltan variables de entorno de correo (MAIL_USERNAME, OAUTH_CLIENTID, OAUTH_CLIENT_SECRET, OAUTH_REFRESH_TOKEN).",
     );
   }
-};
-export async function POST(req) {
+
+  return nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      type: "OAuth2",
+      user,
+      clientId,
+      clientSecret,
+      refreshToken,
+      ...(accessToken ? { accessToken } : {}),
+    },
+  });
+}
+
+export async function POST(request) {
   try {
-    if (req.method !== "POST") {
+    const body = await request.json();
+    const nombre = typeof body?.nombre === "string" ? body.nombre.trim() : "";
+    const asunto = typeof body?.asunto === "string" ? body.asunto.trim() : "";
+    const mensaje =
+      typeof body?.mensaje === "string" ? body.mensaje.trim() : "";
+    const correo = typeof body?.correo === "string" ? body.correo.trim() : "";
+    const telefono =
+      body?.telefono !== undefined && body?.telefono !== null
+        ? String(body.telefono).trim()
+        : "";
+
+    if (!correo || !esCorreoValido(correo)) {
       return NextResponse.json(
-        { message: `Method ${req.method} Not Allowed` },
-        { status: 405 }
+        { error: "Falta el correo electrónico o no es válido." },
+        { status: 400 },
       );
     }
 
-    const { nombre, asunto, mensaje, correo, telefono } = await req.json();
-    const datosUsuario = `
-      SELECT id_persona, nombre, correo_electronico, clave 
+    if (!nombre || !asunto || !mensaje) {
+      return NextResponse.json(
+        { error: "Nombre, asunto y mensaje son obligatorios." },
+        { status: 400 },
+      );
+    }
+
+    const consultaUsuario = `
+      SELECT id_persona, nombre, correo_electronico
       FROM personas
-      WHERE correo_electronico = ?;
+      WHERE correo_electronico = ?
+      LIMIT 1;
     `;
+    const rawUsuario = await consultar(DB_CMS, consultaUsuario, [correo]);
+    const resultadoFiltrado = extraerFilas(rawUsuario);
 
-    const respuestaUsuario = await cmsConexion.query(datosUsuario, [correo]);
-
-    console.log(respuestaUsuario);
-
-    const resultadoFiltrado = respuestaUsuario.filter((itemsUsuarioBd) => {
-      return itemsUsuarioBd.correo_electronico === correo;
-    });
-
-    console.log(resultadoFiltrado);
-
-    if (respuestaUsuario.length === 0) {
-      return NextResponse.json({ resultadoFiltrado });
-    }
-
-    if (!correo) {
+    if (resultadoFiltrado.length === 0) {
       return NextResponse.json(
-        { message: "Falta el correo electrónico" },
-        { status: 400 }
+        {
+          error: "El correo electrónico no está registrado.",
+          resultadoFiltrado: [],
+        },
+        { status: 404 },
       );
     }
 
-    let transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        type: "OAuth2",
-        user: process.env.MAIL_USERNAME,
-        pass: process.env.MAIL_PASSWORD,
-        clientId: process.env.OAUTH_CLIENTID,
-        clientSecret: process.env.OAUTH_CLIENT_SECRET,
-        refreshToken: process.env.OAUTH_REFRESH_TOKEN, //Hay que Irlo Actualizando
-        accessToken: process.env.OAUTH_ACCESS_TOKEN, // Hay que Irlo Actualizando
-      },
-    });
+    const transporter = crearTransportadorGmail();
 
-    // Configuración del correo electrónico
-    let optionsEmail = {
-      from: `${correo}`,
-      to: "engerberthr73@gmail.com",
+    const optionsEmail = {
+      from: process.env.MAIL_USERNAME,
+      replyTo: correo,
+      to: MAIL_DESTINO,
       bcc: process.env.MAIL_USERNAME,
       subject: `Mensaje de Contacto Para EpíComputers: ${asunto}`,
-      text: `Nombre y Apellido: ${nombre}\n\nMensaje: ${mensaje}\n\nTeléfono: ${telefono}`,
+      text: [
+        `Nombre y Apellido: ${nombre}`,
+        `Correo: ${correo}`,
+        `Teléfono: ${telefono || "No indicado"}`,
+        "",
+        "Mensaje:",
+        mensaje,
+      ].join("\n"),
     };
 
-    // Enviar el correo electrónico
     await transporter.sendMail(optionsEmail);
-    console.log("Email enviado");
-    return NextResponse.json({ resultadoFiltrado }, { status: 200 });
-  } catch (error) {
-    console.error("Error enviando email", error.message);
+
     return NextResponse.json(
-      { message: "Error al enviar el correo", error: error.message },
-      { status: 500 }
+      {
+        enviado: true,
+        resultadoFiltrado,
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    console.error("Error enviando email:", error);
+    return NextResponse.json(
+      {
+        error: "Error al enviar el correo.",
+        detalle: error?.message || "Error interno",
+      },
+      { status: 500 },
     );
   }
 }

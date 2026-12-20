@@ -2,1036 +2,1104 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import Post from "@/componentes/post/post.jsx";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import axios from "axios";
-import "../CSS/App.css";
+import "../CSS/aplicacion.css";
 import stylesPerfil from "../CSS/styles-perfil.module.css";
 import { useRouter } from "next/navigation";
-import Details from "@/componentes/tiptap/Details";
-import { Tiptap } from "@/componentes/tiptap/TipTap";
-import { compare } from "bcryptjs";
-import useSWR from "swr";
-import parse from "html-react-parser";
+import Details from "@/componentes/DetallesGenerales/Details";
+import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
+
+const CAMPOS_PERFIL = {
+  nombreCompletoUsuario: "Nombre Completo",
+  cedula: "Cédula",
+  correoElectronicoDeUsuario: "Correo Electrónico",
+  fechaNacimiento: "Fecha de Nacimiento",
+  claveDesencriptada: "Contraseña",
+  nacional: "Nacionalidad",
+  genero: "Sexo",
+  nombrePais: "País",
+  nombreEstado: "Estado",
+  nombreCiudad: "Ciudad",
+  nombreMunicipio: "Municipio",
+  nombreParroquia: "Parroquia",
+  numeroCodigoPostal: "Código Postal",
+  direccionCompleta: "Dirección Completa",
+  sitioWeb: "Su Sitio Web",
+  facebook: "Perfil de Facebook",
+  instagram: "Perfil de Instagram",
+  x: "Perfil de X",
+  tiktok: "Perfil de TikTok",
+};
+
+function normalizarSrcFotoPerfil(valor) {
+  if (typeof valor !== "string" || !valor.trim()) {
+    return "/Imagenes/epigrafe73.png";
+  }
+
+  const limpia = valor.trim();
+
+  if (/^https?:\/\//i.test(limpia) || limpia.startsWith("data:image/")) {
+    return limpia;
+  }
+
+  const rutaConBarra = limpia.startsWith("/")
+    ? limpia
+    : `/FotosdePerfil/${limpia}`;
+
+  return rutaConBarra
+    .split("/")
+    .map((segmento, idx) =>
+      idx === 0 ? segmento : encodeURIComponent(segmento),
+    )
+    .join("/");
+}
+
+function agregarCacheBuster(url, version) {
+  if (!url || typeof url !== "string") return "/Imagenes/epigrafe73.png";
+  if (url.startsWith("data:image/") || !version || version <= 0) {
+    return url;
+  }
+  const separador = url.includes("?") ? "&" : "?";
+  return `${url}${separador}v=${version}`;
+}
+
+function extraerObjetoUsuario(data) {
+  if (!data || typeof data !== "object") return null;
+  if (data.usuario && typeof data.usuario === "object") return data.usuario;
+  if (data.sesionUsuario && typeof data.sesionUsuario === "object") {
+    return data.sesionUsuario;
+  }
+  if (data.datos && typeof data.datos === "object") return data.datos;
+  return data;
+}
+
+function obtenerNombreCompletoUsuario(u) {
+  if (!u || typeof u !== "object") return "";
+  const directo =
+    u.nombreCompletoUsuario ??
+    u.nombre_completo ??
+    u.nombreCompleto ??
+    u.nombres ??
+    u.nombre_usuario ??
+    "";
+  if (typeof directo === "string" && directo.trim()) {
+    return directo.trim();
+  }
+  const combinado = `${u.nombre ?? ""} ${u.apellido ?? ""}`.trim();
+  return combinado;
+}
+
+function obtenerCorreoUsuario(u) {
+  if (!u || typeof u !== "object") return "";
+  return (
+    u.correoElectronicoDeUsuario ??
+    u.correo_electronico ??
+    u.correo ??
+    u.email ??
+    ""
+  );
+}
+
+function normalizarUrlExterna(url) {
+  if (typeof url !== "string") return "#";
+  const limpia = url.trim();
+  if (!limpia) return "#";
+  if (/^https?:\/\//i.test(limpia)) return limpia;
+  return `https://${limpia}`;
+}
+
+function extraerTextoDescripcion(data) {
+  if (!data) return "";
+  if (typeof data === "string") return data;
+  if (typeof data === "object") {
+    if (typeof data.descripcion_personal === "string") {
+      return data.descripcion_personal;
+    }
+    if (typeof data.descripcionPersonal === "string") {
+      return data.descripcionPersonal;
+    }
+    if (typeof data.descripcion === "string") {
+      return data.descripcion;
+    }
+    if (typeof data.data === "string") {
+      return data.data;
+    }
+    if (data.data && typeof data.data.descripcion_personal === "string") {
+      return data.data.descripcion_personal;
+    }
+  }
+  return "";
+}
+
+function obtenerMensajeError(error, respaldo) {
+  return (
+    error?.response?.data?.error ||
+    error?.response?.data?.message ||
+    error?.message ||
+    respaldo
+  );
+}
 
 const Perfil = () => {
-  const {
-    register,
-    handleSubmit,
-    watch,
-    reset,
-    formState: { errors, isValid },
-  } = useForm({
+  const { register, handleSubmit, reset } = useForm({
     mode: "onChange",
   });
 
   const enrutadorMaster = useRouter();
 
-  const [post, setPost] = useState([]);
-  const [temaActual, setTemaActual] = useState();
-  const [nombreImagen, setNombreImagen] = useState();
-  const [imagen, setImagen] = useState(null);
+  const [temaActual, setTemaActual] = useState("claro");
+  const [nombreImagen, setNombreImagen] = useState("");
+  const [imagen, setImagen] = useState("");
+  const [versionFoto, setVersionFoto] = useState(0);
   const [description, setDescription] = useState("");
-  const [direccionActualizada, setDireccionActualizada] = useState();
+  const [direccionActualizada, setDireccionActualizada] = useState("");
   const [elementoActivo, setElementoActivo] = useState(null);
   const [interruptorCambio, setInterruptorCambio] = useState(false);
-  const [usuario, setUsuario] = useState();
-  const [mostrarClave, setMostrarClave] = useState();
-  const [paises, setPaises] = useState();
-  const [nombreDeUsuario, setNombreDeUsuario] = useState();
-  const [descripcionPerfil, setDescripcionPerfil] = useState("");
-  const [fotoDePerfilCambio, setFotoDePerfilCambio] = useState(true);
-
-  useEffect(() => {
-    if (!usuario) return;
-
-    const nombreCompleto = usuario.nombreCompletoUsuario;
-    const nombreApellido = nombreCompleto ? nombreCompleto.split(" ") : [];
-
-    const nombreDeUsuario = `${nombreApellido[0] ? nombreApellido[0] : ""} ${
-      nombreApellido[2] ? nombreApellido[2] : ""
-    }`;
-    setNombreDeUsuario(nombreDeUsuario);
-  }, [usuario]);
-  console.log(nombreDeUsuario);
-  console.log(usuario);
-  console.log(post);
-  console.log(direccionActualizada);
-  console.log(paises);
-
-  const agregarImagen = async (event) => {
-    const formData = new FormData();
-    const archivo = event.target.files[0];
-    console.log(archivo);
-    if (!archivo) {
-      return;
-    }
-    const nombreArchivo = archivo.name;
-    console.log(nombreArchivo);
-
-    try {
-      if (archivo) {
-        setNombreImagen(nombreArchivo);
-        formData.set("archivo", archivo);
-        formData.set("correoElectronico", usuario.correoElectronicoDeUsuario);
-
-        const respuesta = await axios.put("../API/perfil", formData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
-
-        const correoElectronico = respuesta.data.correoElectronico;
-        console.log(correoElectronico);
-        const respuestaDos = await axios.post("../API/cookiesActualizar", {
-          correoElectronico,
-        });
-        const respuestaDeModificacion = await axios.post("../API/perfil", {
-          fotodePerfil,
-        });
-
-        console.log(respuestaDos);
-
-        const usuarioActivo = respuestaDeModificacion.data;
-        console.log(usuarioActivo);
-        if (usuarioActivo) {
-          setImagen(usuario);
-        } else {
-          console.log("No se recibió una URL de la imagen o imagen valida");
-        }
-        setFotoDePerfilCambio(false);
-        event.target.value = "";
-      } else {
-        console.log("No se seleccionó ningún archivo");
-      }
-    } catch (error) {
-      console.log(error.response ? error.response.data : error);
-    } finally {
-      setTimeout(() => {
-        setFotoDePerfilCambio(false);
-      }, 2000);
-    }
-  };
-
-  const enviarPost = async (nuevoPost) => {
-    console.log(post);
-    setPost([...post, nuevoPost]);
-    try {
-      const respuesta = await axios.post("/API", { algo });
-    } catch (error) {
-      console.error(error);
-    }
-    reset();
-  };
-
-  const manejarCambioDeTema = (event) => {
-    const modoOscuro = event.matches;
-
-    document.body.classList.toggle("modo-oscuro", modoOscuro);
-    setTemaActual(modoOscuro ? "oscuro" : "claro");
-  };
-
-  useEffect(() => {
-    const consultaModoOscuro = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    );
-    consultaModoOscuro.addEventListener("change", manejarCambioDeTema);
-
-    setTemaActual(consultaModoOscuro.matches ? "oscuro" : "claro");
-
-    return () => {
-      consultaModoOscuro.removeEventListener("change", manejarCambioDeTema);
-    };
-  }, []);
-  const [perfilCerrado, setPerfilCerrado] = useState(false);
-  const obtenerPerfil = async () => {
-    try {
-      const respuesta = await axios.get("../API/cookiesActualizar");
-      const paises = await axios.get("../API/personas");
-      const obteniendoPaises = paises.data;
-      const usuarioActivo = respuesta.data;
-      console.log(usuarioActivo);
-
-      setUsuario(usuarioActivo);
-      setPaises(obteniendoPaises);
-      setImagen(usuarioActivo.fotoPerfil);
-    } catch (error) {
-      console.error("Error al obtener el perfil:", error);
-    }
-  };
-
-  const cambiarElemento = async (index) => {
-    setElementoActivo(index);
-    console.log(elementoActivo);
-    setInterruptorCambio(true);
-    console.log(index);
-  };
-
-  const [descripcionPerfilModificacion, setDescripcionPerfilModificacion] =
-    useState("");
-  const [descripcionPerfilPersonal, setDescripcionPerfilPersonal] =
-    useState("");
-  const [editorDescripcionPerfil, setEditorDescripcionPerfil] = useState(false);
-  const obtenerDescripcionPersonal = async () => {
-    try {
-      if (descripcionPerfilPersonal === "") {
-        console.log(setEditorDescripcionPerfil);
-        const obtenerDescripcion = await axios.get("../API/descripcionBD");
-        setDescripcionPerfilModificacion(obtenerDescripcion.data);
-        console.log(obtenerDescripcion);
-      }
-      console.log(descripcionPerfilModificacion);
-      if (descripcionPerfilModificacion) {
-        const respuestaDescripcion = await axios.put("../API/descripcionBD", {
-          descripcionPerfilModificacion,
-        });
-        setEditorDescripcionPerfil(false);
-        console.log(respuestaDescripcion);
-        setDescripcionPerfilModificacion({
-          descripcion_personal: respuestaDescripcion.data,
-        });
-        console.log(respuestaDescripcion.data);
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  useEffect(() => {
-    obtenerDescripcionPersonal();
-  }, []);
-
-  const enviarDatos = async (datos, index) => {
-    try {
-      console.log(datos);
-      const direccionCompleta = description;
-
-      const elementosAEnviar = {
-        datos,
-        direccionCompleta,
-      };
-      setEditorDescripcionPerfil(false);
-      console.log(direccionCompleta);
-
-      setElementoActivo(index);
-      console.log(elementoActivo);
-      setInterruptorCambio(true);
-      setDireccionActualizada(direccionCompleta);
-      console.log(index);
-
-      const respuesta = await axios.put(
-        "../API/cookiesActualizarUsuario",
-        elementosAEnviar
-      );
-      console.log(respuesta);
-      const usuarioActivo = respuesta.data;
-      const respuestaBaseDeDatos = await axios.put(
-        "../API/cookiesHaciaBD",
-        usuarioActivo
-      );
-      console.log(respuestaBaseDeDatos);
-      console.log(usuarioActivo);
-      setUsuario(usuarioActivo);
-      setImagen(usuarioActivo.fotoPerfil);
-      setInterruptorCambio(false);
-    } catch (error) {
-      console.error("Error al obtener el perfil:", error);
-    }
-  };
-
-  console.log(fotoDePerfilCambio);
-
-  useEffect(() => {
-    obtenerPerfil();
-    setFotoDePerfilCambio(true);
-  }, [interruptorCambio, fotoDePerfilCambio]);
-
-  const cerrarPerfil = async () => {
-    try {
-      const respuesta = await axios.get("../API/cerrarPerfil");
-      setPerfilCerrado(true);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      enrutadorMaster.push("/");
-    }
-  };
-
-  const mostrarPassword = () => {
-    setMostrarClave(!mostrarClave);
-  };
-
-  const enviarComentarioTecla = (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      handleSubmit(enviarPost)();
-    }
-  };
-
-  const cambiarDescripcionPersonal = () => {
-    setEditorDescripcionPerfil(true);
-  };
-
+  const [usuario, setUsuario] = useState(null);
+  const [mostrarClave, setMostrarClave] = useState(false);
+  const [nombreDeUsuario, setNombreDeUsuario] = useState("");
+  const [fotoDePerfilCambio, setFotoDePerfilCambio] = useState(false);
   const [fechaActual, setFechaActual] = useState("");
+  const [descripcionPerfilModificacion, setDescripcionPerfilModificacion] =
+    useState({ descripcion_personal: "" });
+  const [editorDescripcionPerfil, setEditorDescripcionPerfil] = useState(false);
+  const [guardandoPerfil, setGuardandoPerfil] = useState(false);
+  const [guardandoDescripcion, setGuardandoDescripcion] = useState(false);
+  const [mensajeEstado, setMensajeEstado] = useState({ tipo: "", texto: "" });
 
   useEffect(() => {
     const fechaHoy = new Date().toISOString().split("T")[0];
     setFechaActual(fechaHoy);
   }, []);
 
+  useEffect(() => {
+    const nombreCompleto = obtenerNombreCompletoUsuario(usuario);
+    if (!nombreCompleto) {
+      setNombreDeUsuario("");
+      return;
+    }
+    const partes = nombreCompleto.trim().split(/\s+/);
+    setNombreDeUsuario(
+      `${partes[0] || ""} ${partes[2] || partes[1] || ""}`.trim(),
+    );
+  }, [usuario]);
+
+  useEffect(() => {
+    if (!usuario) return;
+    const nombreCompleto = obtenerNombreCompletoUsuario(usuario);
+    const correo = obtenerCorreoUsuario(usuario);
+
+    reset({
+      nombreCompletoUsuario: nombreCompleto,
+      cedula: usuario.cedula || "",
+      correoElectronicoDeUsuario: correo,
+      fechaNacimiento:
+        usuario.fechaNacimiento || usuario.fecha_nacimiento || "",
+      claveDesencriptada: usuario.claveDesencriptada || "",
+      nacional: usuario.nacional || usuario.nacionalidad || "",
+      genero: usuario.genero || usuario.sexo || "",
+      nombrePais: usuario.nombrePais || usuario.nombre_pais || "",
+      nombreEstado: usuario.nombreEstado || usuario.nombre_estado || "",
+      nombreCiudad: usuario.nombreCiudad || usuario.nombre_ciudad || "",
+      nombreMunicipio:
+        usuario.nombreMunicipio || usuario.nombre_municipio || "",
+      nombreParroquia:
+        usuario.nombreParroquia || usuario.nombre_parroquia || "",
+      numeroCodigoPostal:
+        usuario.numeroCodigoPostal ?? usuario.numero_codigo_postal ?? "",
+      sitioWeb: usuario.sitioWeb ?? usuario.sitio_web ?? "",
+      facebook: usuario.facebook || "",
+      instagram: usuario.instagram || "",
+      x: usuario.x || "",
+      tiktok: usuario.tiktok || "",
+    });
+  }, [usuario, reset]);
+
+  useEffect(() => {
+    const consultaModoOscuro = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    );
+    const manejarCambioDeTema = (event) => {
+      const modoOscuro = event.matches;
+      document.body.classList.toggle("modo-oscuro", modoOscuro);
+      setTemaActual(modoOscuro ? "oscuro" : "claro");
+    };
+
+    manejarCambioDeTema(consultaModoOscuro);
+    consultaModoOscuro.addEventListener("change", manejarCambioDeTema);
+
+    return () => {
+      consultaModoOscuro.removeEventListener("change", manejarCambioDeTema);
+    };
+  }, []);
+
+  const obtenerPerfil = useCallback(async () => {
+    try {
+      const respuesta = await axios.get("../API/cookiesActualizar");
+      const rawUsuario = extraerObjetoUsuario(respuesta.data);
+      if (rawUsuario) {
+        const nombreFull = obtenerNombreCompletoUsuario(rawUsuario);
+        const correoFull = obtenerCorreoUsuario(rawUsuario);
+        const fotoFull = rawUsuario.fotoPerfil || rawUsuario.foto_perfil || "";
+        const dirFull =
+          rawUsuario.direccionCompleta || rawUsuario.direccion_completa || "";
+
+        const usuarioNormalizado = {
+          ...rawUsuario,
+          nombreCompletoUsuario: nombreFull,
+          correoElectronicoDeUsuario: correoFull,
+          fotoPerfil: fotoFull,
+          direccionCompleta: dirFull,
+        };
+
+        setUsuario(usuarioNormalizado);
+        setImagen(fotoFull);
+        setDireccionActualizada(dirFull);
+      }
+    } catch (error) {
+      console.error("Error al obtener el perfil:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    obtenerPerfil();
+  }, [obtenerPerfil, fotoDePerfilCambio]);
+
+  const obtenerDescripcionPersonal = useCallback(async () => {
+    try {
+      const obtenerDescripcion = await axios.get("../API/descripcionBD");
+      const texto = extraerTextoDescripcion(obtenerDescripcion.data);
+      setDescripcionPerfilModificacion({ descripcion_personal: texto });
+    } catch (error) {
+      console.error("Error al obtener la descripción:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    obtenerDescripcionPersonal();
+  }, [obtenerDescripcionPersonal]);
+
+  useEffect(() => {
+    if (!mensajeEstado.texto) return;
+
+    const tiempo = setTimeout(() => {
+      setMensajeEstado({ tipo: "", texto: "" });
+    }, 4000);
+
+    return () => clearTimeout(tiempo);
+  }, [mensajeEstado.texto]);
+
+  const guardarDescripcionPersonal = async () => {
+    if (guardandoDescripcion) return;
+    setMensajeEstado({ tipo: "", texto: "" });
+    try {
+      setGuardandoDescripcion(true);
+      const textoActual =
+        descripcionPerfilModificacion?.descripcion_personal ?? "";
+      const respuestaDescripcion = await axios.put("../API/descripcionBD", {
+        descripcionPerfilModificacion: textoActual,
+        descripcion_personal: textoActual,
+        descripcion: textoActual,
+      });
+      const textoGuardado =
+        extraerTextoDescripcion(respuestaDescripcion.data) || textoActual;
+      setDescripcionPerfilModificacion({
+        descripcion_personal: textoGuardado,
+      });
+      setEditorDescripcionPerfil(false);
+      setMensajeEstado({
+        tipo: "ok",
+        texto: "Descripción personal guardada.",
+      });
+    } catch (error) {
+      const msg = obtenerMensajeError(
+        error,
+        "No se pudo guardar la descripción personal.",
+      );
+      console.error("Error al guardar descripción:", error);
+      setMensajeEstado({ tipo: "error", texto: msg });
+    } finally {
+      setGuardandoDescripcion(false);
+    }
+  };
+
+  const agregarImagen = async (event) => {
+    const archivo = event.target.files?.[0];
+    const correoActual = obtenerCorreoUsuario(usuario);
+    if (!archivo || !correoActual) return;
+
+    setMensajeEstado({ tipo: "", texto: "" });
+    try {
+      setNombreImagen(archivo.name);
+      const formData = new FormData();
+      formData.set("archivo", archivo);
+      formData.set("correoElectronico", correoActual);
+
+      const respuesta = await axios.put("../API/perfil", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      const correoElectronico =
+        respuesta.data?.correoElectronico || correoActual;
+      const nuevaFoto = respuesta.data?.fotoPerfil;
+
+      if (nuevaFoto) {
+        setImagen(nuevaFoto);
+        setUsuario((prev) =>
+          prev ? { ...prev, fotoPerfil: nuevaFoto } : prev,
+        );
+      }
+
+      await axios.post("../API/cookiesActualizar", { correoElectronico });
+      setVersionFoto((prev) => prev + 1);
+      setFotoDePerfilCambio((prev) => !prev);
+      setMensajeEstado({
+        tipo: "ok",
+        texto: "Foto de perfil actualizada.",
+      });
+    } catch (error) {
+      const msg = obtenerMensajeError(
+        error,
+        "No se pudo actualizar la foto de perfil.",
+      );
+      console.error(
+        "Error al cambiar foto de perfil:",
+        error.response?.data || error,
+      );
+      setMensajeEstado({ tipo: "error", texto: msg });
+    } finally {
+      event.target.value = "";
+    }
+  };
+
+  const cambiarElemento = (index) => {
+    setMensajeEstado({ tipo: "", texto: "" });
+    setElementoActivo(index);
+    setInterruptorCambio(true);
+    if (!description && usuario?.direccionCompleta) {
+      setDescription(usuario.direccionCompleta);
+    }
+  };
+
+  const cancelarEdicionCampos = () => {
+    setInterruptorCambio(false);
+    setElementoActivo(null);
+    setMostrarClave(false);
+    setDescription(direccionActualizada || usuario?.direccionCompleta || "");
+    if (usuario) {
+      reset({
+        nombreCompletoUsuario: obtenerNombreCompletoUsuario(usuario),
+        cedula: usuario.cedula || "",
+        correoElectronicoDeUsuario: obtenerCorreoUsuario(usuario),
+        fechaNacimiento:
+          usuario.fechaNacimiento || usuario.fecha_nacimiento || "",
+        claveDesencriptada: usuario.claveDesencriptada || "",
+        nacional: usuario.nacional || usuario.nacionalidad || "",
+        genero: usuario.genero || usuario.sexo || "",
+        nombrePais: usuario.nombrePais || usuario.nombre_pais || "",
+        nombreEstado: usuario.nombreEstado || usuario.nombre_estado || "",
+        nombreCiudad: usuario.nombreCiudad || usuario.nombre_ciudad || "",
+        nombreMunicipio:
+          usuario.nombreMunicipio || usuario.nombre_municipio || "",
+        nombreParroquia:
+          usuario.nombreParroquia || usuario.nombre_parroquia || "",
+        numeroCodigoPostal:
+          usuario.numeroCodigoPostal ?? usuario.numero_codigo_postal ?? "",
+        sitioWeb: usuario.sitioWeb ?? usuario.sitio_web ?? "",
+        facebook: usuario.facebook || "",
+        instagram: usuario.instagram || "",
+        x: usuario.x || "",
+        tiktok: usuario.tiktok || "",
+      });
+    }
+  };
+
+  const enviarDatos = async (datos) => {
+    if (guardandoPerfil) return;
+    setMensajeEstado({ tipo: "", texto: "" });
+    try {
+      setGuardandoPerfil(true);
+      const direccionCompleta =
+        description || direccionActualizada || usuario?.direccionCompleta || "";
+
+      const elementosAEnviar = {
+        ...usuario,
+        ...datos,
+        direccionCompleta,
+      };
+
+      const respuesta = await axios.put(
+        "../API/cookiesActualizarUsuario",
+        elementosAEnviar,
+      );
+      const rawUsuario = extraerObjetoUsuario(respuesta.data);
+
+      if (rawUsuario) {
+        await axios.put("../API/cookiesHaciaBD", {
+          ...rawUsuario,
+          ...datos,
+          direccionCompleta,
+        });
+
+        const nombreFull = obtenerNombreCompletoUsuario({
+          ...rawUsuario,
+          ...datos,
+        });
+        const correoFull = obtenerCorreoUsuario({ ...rawUsuario, ...datos });
+        const fotoFull = rawUsuario.fotoPerfil || rawUsuario.foto_perfil || "";
+        const dirFull =
+          datos.direccionCompleta ??
+          rawUsuario.direccionCompleta ??
+          rawUsuario.direccion_completa ??
+          direccionCompleta;
+
+        const usuarioNormalizado = {
+          ...usuario,
+          ...rawUsuario,
+          ...datos,
+          nombreCompletoUsuario: nombreFull,
+          correoElectronicoDeUsuario: correoFull,
+          fotoPerfil: fotoFull,
+          direccionCompleta: dirFull,
+        };
+
+        setUsuario(usuarioNormalizado);
+        setImagen(fotoFull);
+        setDireccionActualizada(dirFull);
+        setEditorDescripcionPerfil(false);
+      }
+
+      setInterruptorCambio(false);
+      setElementoActivo(null);
+      setMensajeEstado({
+        tipo: "ok",
+        texto: "Cambios guardados correctamente.",
+      });
+    } catch (error) {
+      const msg = obtenerMensajeError(
+        error,
+        "Error al guardar los cambios del perfil.",
+      );
+      console.error("Error al actualizar datos:", error);
+      setMensajeEstado({ tipo: "error", texto: msg });
+    } finally {
+      setGuardandoPerfil(false);
+    }
+  };
+
+  const cerrarPerfil = async () => {
+    try {
+      await axios.get("../API/cerrarPerfil");
+      setUsuario(null);
+    } catch (error) {
+      console.error("Error al cerrar sesión:", error);
+    } finally {
+      enrutadorMaster.push("/");
+    }
+  };
+
+  const mostrarPassword = () => {
+    setMostrarClave((prev) => !prev);
+  };
+
+  const cambiarDescripcionPersonal = () => {
+    setMensajeEstado({ tipo: "", texto: "" });
+    setEditorDescripcionPerfil(true);
+  };
+
+  const fotoRaw = usuario?.fotoPerfil || usuario?.foto_perfil || imagen || "";
+  const baseAvatar = normalizarSrcFotoPerfil(fotoRaw);
+  const srcAvatar = agregarCacheBuster(baseAvatar, versionFoto);
+  const altAvatar = nombreImagen || nombreDeUsuario || "Imagen de Perfil";
+  const correoMostrado = obtenerCorreoUsuario(usuario);
+  const iconoEditar =
+    temaActual === "oscuro"
+      ? "/editar-theme-white.svg"
+      : "/editar-theme-black.svg";
+
+  const estilosTextoLectura = {
+    margin: 0,
+    fontSize: "0.95rem",
+    lineHeight: 1.5,
+    fontWeight: 500,
+    wordBreak: "break-word",
+    overflowWrap: "anywhere",
+  };
+
+  const estilosInputEdicion = {
+    width: "100%",
+    padding: "0.55rem 0.75rem",
+    borderRadius: "8px",
+    border:
+      temaActual === "oscuro"
+        ? "1px solid rgba(255, 255, 255, 0.2)"
+        : "1px solid rgba(15, 23, 42, 0.18)",
+    backgroundColor:
+      temaActual === "oscuro"
+        ? "rgba(255, 255, 255, 0.06)"
+        : "rgba(255, 255, 255, 0.9)",
+    color: temaActual === "oscuro" ? "#f8fafc" : "#0f172a",
+    fontSize: "0.95rem",
+    outline: "none",
+  };
+
+  const estilosFilaAcciones = {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.65rem",
+    marginTop: "0.85rem",
+  };
+
+  const estilosBotonGuardar = {
+    padding: "0.55rem 1.1rem",
+    borderRadius: "8px",
+    border: "none",
+    backgroundColor: "#2563eb",
+    color: "#ffffff",
+    fontWeight: 600,
+    fontSize: "0.9rem",
+    cursor: "pointer",
+  };
+
+  const estilosBotonCancelar = {
+    padding: "0.55rem 1.1rem",
+    borderRadius: "8px",
+    border:
+      temaActual === "oscuro"
+        ? "1px solid rgba(255, 255, 255, 0.22)"
+        : "1px solid rgba(15, 23, 42, 0.2)",
+    backgroundColor: "transparent",
+    color: temaActual === "oscuro" ? "#e2e8f0" : "#1e293b",
+    fontWeight: 600,
+    fontSize: "0.9rem",
+    cursor: "pointer",
+  };
+
   return (
-    <>
-      <head>
-        <title>Perfil - EpíComputers</title>
-        <link rel="icon" href="./IMG/IconoNoLineal.png" />
-      </head>
-      <body id={stylesPerfil.body}>
-        <header className={stylesPerfil.header}>
-          <Link className={stylesPerfil.enlaceNormal} href={"/"}>
-            <h1 className={stylesPerfil.tituloHeader}>EpíComputers</h1>
+    <section className={stylesPerfil.contenedorGeneral}>
+      <header className={stylesPerfil.header}>
+        <Link className={stylesPerfil.enlaceNormal} href="/">
+          <h1 className={stylesPerfil.tituloHeader}>EpíComputers</h1>
+        </Link>
+
+        <nav
+          aria-label="Navegación principal"
+          className={`${stylesPerfil.seccionEnlace} ${stylesPerfil.seccionEnlaceAumentada}`}
+        >
+          <Link className={stylesPerfil.enlace} href="/noticias">
+            Noticias
           </Link>
-          <section
-            className={`${stylesPerfil.seccionEnlace} ${stylesPerfil.seccionEnlaceAumentada}`}
+          <Link className={stylesPerfil.enlace} href="/sobre_nosotros">
+            Sobre Nosotros
+          </Link>
+          <Link className={stylesPerfil.enlace} href="/contactanos">
+            Contáctanos
+          </Link>
+        </nav>
+
+        <section className={stylesPerfil.seccionEnlace}>
+          {usuario ? (
+            <>
+              <Link
+                className={`${stylesPerfil.enlace} ${stylesPerfil.usuarioPerfil}`}
+                href="/perfil"
+              >
+                <Image
+                  className={stylesPerfil.imagenes}
+                  width={36}
+                  height={36}
+                  src={srcAvatar}
+                  alt={altAvatar}
+                  unoptimized
+                />
+                <section className={stylesPerfil.usuarioDatos}>
+                  <span>{nombreDeUsuario || "Usuario"}</span>
+                  <span className={stylesPerfil.usuarioCorreo}>
+                    {correoMostrado}
+                  </span>
+                </section>
+              </Link>
+              <button
+                type="button"
+                className={`${stylesPerfil.enlace} ${stylesPerfil.usuarioPerfil}`}
+                onClick={cerrarPerfil}
+              >
+                Cerrar Sesión
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className={stylesPerfil.enlace} href="/iniciar_sesion">
+                Iniciar Sesión
+              </Link>
+              <Link className={stylesPerfil.enlace} href="/registro">
+                Registrarse
+              </Link>
+            </>
+          )}
+        </section>
+      </header>
+
+      <main className={stylesPerfil.mainPrincipal}>
+        {mensajeEstado.texto && (
+          <p
+            role="status"
+            style={{
+              margin: "0 0 1rem 0",
+              padding: "0.65rem 1rem",
+              borderRadius: "8px",
+              fontWeight: 600,
+              position: "fixed",
+              left: "0.5rem",
+              bottom: "0.5rem",
+              backgroundColor:
+                mensajeEstado.tipo === "error"
+                  ? "rgba(220, 38, 38, 0.14)"
+                  : "rgba(22, 163, 74, 0.14)",
+              color: mensajeEstado.tipo === "error" ? "#fca5a5" : "#86efac",
+            }}
           >
-            <Link className={stylesPerfil.enlace} href="/noticias">
-              Noticias
-            </Link>
-            <Link className={stylesPerfil.enlace} href="/sobre_nosotros">
-              Sobre Nosotros
-            </Link>
-            <Link className={stylesPerfil.enlace} href="/contactanos">
-              Contactanos
-            </Link>
-          </section>
-          <section className={stylesPerfil.seccionEnlace}>
-            {usuario ? (
-              <>
-                <Link
-                  className={`${stylesPerfil.enlace} ${stylesPerfil.usuarioPerfil}`}
-                  style={{ border: "none" }}
-                  href="/perfil"
-                >
-                  <Image
-                    className={stylesPerfil.imagenes}
-                    width={35}
-                    height={20}
-                    src={
-                      usuario?.fotoPerfil || imagen
-                        ? usuario?.fotoPerfil || imagen
-                        : "/IMG/epigrafe73.png"
-                    }
-                    alt={
-                      nombreImagen
-                        ? nombreImagen
-                        : "Imagen de Perfil Por Defecto"
-                    }
-                  />
-                  <section style={{ wordBreak: "keep-all" }}>
-                    <section>{nombreDeUsuario}</section>
-                    <section>{usuario.correoElectronicoDeUsuario}</section>
-                  </section>
-                </Link>
-                <button
-                  className={`${stylesPerfil.enlace} ${stylesPerfil.usuarioPerfil}`}
-                  onClick={() => cerrarPerfil()}
-                >
-                  <section>Cerrar Sesión</section>
-                </button>
-              </>
-            ) : (
-              <>
-                <Link className={stylesPerfil.enlace} href="/iniciar_sesion">
-                  Iniciar Sesión
-                </Link>
-                <Link className={stylesPerfil.enlace} href="/registro">
-                  Registrarse
-                </Link>
-              </>
-            )}
-          </section>
-        </header>
-        <main>
-          <section className={stylesPerfil.main}>
-            <section className={stylesPerfil.seccionSecundaria}>
-              <section className={stylesPerfil.seccionAjustes}>
-                <h1 className={stylesPerfil.titulo}>Perfil</h1>
-                <section className={stylesPerfil.seccionFlex}>
-                  <section className={stylesPerfil.seccionImagen}>
-                    {temaActual === "oscuro" ? (
-                      <>
-                        <label
-                          className={stylesPerfil.label}
-                          htmlFor="cambiarImagen"
-                          title="Cambiar Foto de Perfil"
-                        >
-                          <Image
-                            className={stylesPerfil.imagenes}
-                            width={200}
-                            height={200}
-                            src={
-                              usuario?.fotoPerfil
-                                ? usuario.fotoPerfil
-                                : "/IMG/epigrafe73.png"
-                            }
-                            alt={
-                              nombreImagen
-                                ? nombreImagen
-                                : "Imagen de Perfil Por Defecto"
-                            }
-                          />
-                          <section className={stylesPerfil.seccionOscura}>
-                            <Image
-                              className={stylesPerfil.icono_edit}
-                              onClick={() => cambiarImagen}
-                              width={20}
-                              height={20}
-                              src={`/editar-theme-white.svg`}
-                              alt="Cambiar Foto de Perfil"
-                            />
-                            <input
-                              id="cambiarImagen"
-                              onChange={agregarImagen}
-                              accept=".gif, .png, ,.apng, .jpg, .jpeg"
-                              type="file"
-                            />
-                          </section>
-                        </label>
-                      </>
-                    ) : (
-                      <>
-                        <label
-                          className={stylesPerfil.label}
-                          htmlFor="cambiarImagen"
-                          title="Cambiar Foto de Perfil"
-                        >
-                          <Image
-                            className={stylesPerfil.imagenes}
-                            width={200}
-                            height={200}
-                            src={
-                              usuario?.fotoPerfil
-                                ? usuario.fotoPerfil
-                                : "/IMG/epigrafe73.png"
-                            }
-                            alt={
-                              nombreImagen
-                                ? nombreImagen
-                                : "Imagen de Perfil Por Defecto"
-                            }
-                          />
-                          <section className={stylesPerfil.seccionBlanco}>
-                            <Image
-                              className={stylesPerfil.icono_edit}
-                              onClick={() => cambiarElemento()}
-                              width={20}
-                              height={20}
-                              src={`/editar-theme-black.svg`}
-                              alt="Cambiar Foto de Perfil"
-                            />
-                            <input
-                              id="cambiarImagen"
-                              onChange={agregarImagen}
-                              accept=".gif, .png, ,.apng, .jpg, .jpeg"
-                              type="file"
-                            />
-                          </section>
-                        </label>
-                      </>
+            {mensajeEstado.texto}
+          </p>
+        )}
+
+        <section className={stylesPerfil.main}>
+          <section className={stylesPerfil.seccionSecundaria}>
+            <section className={stylesPerfil.seccionAjustes}>
+              <h1 className={stylesPerfil.titulo}>Perfil</h1>
+              <section className={stylesPerfil.seccionFlex}>
+                <section className={stylesPerfil.seccionImagen}>
+                  <label
+                    className={stylesPerfil.label}
+                    htmlFor="cambiarImagen"
+                    title="Cambiar Foto de Perfil"
+                  >
+                    <Image
+                      className={stylesPerfil.imagenesPerfil}
+                      width={160}
+                      height={160}
+                      src={srcAvatar}
+                      alt={altAvatar}
+                      unoptimized
+                    />
+                    <section className={stylesPerfil.botonIcono}>
+                      <Image
+                        className={stylesPerfil.icono_edit}
+                        width={20}
+                        height={20}
+                        src={iconoEditar}
+                        alt="Cambiar Foto de Perfil"
+                      />
+                      <input
+                        id="cambiarImagen"
+                        className={stylesPerfil.inputFile}
+                        onChange={agregarImagen}
+                        accept=".gif, .png, .apng, .jpg, .jpeg"
+                        type="file"
+                      />
+                    </section>
+                  </label>
+                </section>
+
+                <section className={stylesPerfil.seccionPerfilIzquierdo}>
+                  <h2 className={stylesPerfil.subtituloBloque}>Tu Usuario:</h2>
+                  <section className={stylesPerfil.seccionElementos}>
+                    {usuario && (
+                      <p className={stylesPerfil.textoUsuario}>
+                        {nombreDeUsuario || "Usuario"}
+                      </p>
                     )}
                   </section>
-                  <section className={stylesPerfil.seccionPerfilIzquierdo}>
-                    <h1>Tu Usuario:</h1>
-                    <section className={stylesPerfil.seccionElementos}>
-                      {usuario && <h1>{nombreDeUsuario}</h1>}
-                    </section>
+                </section>
+
+                <section className={stylesPerfil.seccionPerfilIzquierdo}>
+                  <h2 className={stylesPerfil.subtituloBloque}>Sobre Mí:</h2>
+                  <section className={stylesPerfil.seccionElementos}>
+                    {editorDescripcionPerfil ? (
+                      <section className={stylesPerfil.editorSobreMi}>
+                        <Tiptap
+                          setDescription={(valor) =>
+                            setDescripcionPerfilModificacion({
+                              descripcion_personal: valor,
+                            })
+                          }
+                        />
+
+                        <button
+                          type="button"
+                          disabled={guardandoDescripcion}
+                          className={stylesPerfil.botonCancelar}
+                          style={estilosBotonCancelar}
+                          onClick={() => setEditorDescripcionPerfil(false)}
+                        >
+                          Cancelar
+                        </button>
+                        <section style={estilosFilaAcciones}>
+                          <button
+                            type="button"
+                            disabled={guardandoDescripcion}
+                            className={stylesPerfil.botonGuardar}
+                            style={estilosBotonGuardar}
+                            onClick={guardarDescripcionPersonal}
+                          >
+                            {guardandoDescripcion
+                              ? "Guardando..."
+                              : "Guardar Cambios"}
+                          </button>
+                        </section>
+                      </section>
+                    ) : (
+                      <section className={stylesPerfil.vistaSobreMi}>
+                        <Details
+                          description={
+                            descripcionPerfilModificacion?.descripcion_personal ||
+                            "Descripción Personal"
+                          }
+                        />
+                        <button
+                          type="button"
+                          className={stylesPerfil.botonIcono}
+                          onClick={cambiarDescripcionPersonal}
+                          aria-label="Editar descripción personal"
+                        >
+                          <Image
+                            className={stylesPerfil.icono_edit}
+                            width={20}
+                            height={20}
+                            src={iconoEditar}
+                            alt="Editar descripción"
+                          />
+                        </button>
+                      </section>
+                    )}
                   </section>
-                  <section className={stylesPerfil.seccionPerfilIzquierdo}>
-                    <h1>Sobre Mi:</h1>
-                    <section className={stylesPerfil.seccionElementos}>
-                      <h2 className={stylesPerfil.tituloSeccionFlex}>
-                        {editorDescripcionPerfil ? (
-                          <>
-                            <section className="App">
-                              <Tiptap
-                                setDescription={
-                                  setDescripcionPerfilModificacion
-                                }
-                              />
-                            </section>
-                            <button
-                              className={stylesPerfil.seccionElemento}
-                              onClick={() => obtenerDescripcionPersonal()}
-                            >
-                              Guardar Cambios
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <Details
-                              description={
-                                descripcionPerfilModificacion?.descripcion_personal
-                                  ? descripcionPerfilModificacion.descripcion_personal
-                                  : "Descripción Personal"
-                              }
-                            />
-                          </>
-                        )}
-                        {!editorDescripcionPerfil && (
-                          <label
+                </section>
+              </section>
+            </section>
+          </section>
+
+          <section className={stylesPerfil.seccionTerciaria}>
+            <section className={stylesPerfil.seccionAjustes}>
+              <h1 className={stylesPerfil.tituloSeccionFlexEnterno}>
+                Información Personal
+              </h1>
+              <section className={stylesPerfil.seccionFlex}>
+                <form
+                  onSubmit={handleSubmit(enviarDatos)}
+                  className={stylesPerfil.seccionFlexInterna}
+                >
+                  {usuario &&
+                    Object.entries(CAMPOS_PERFIL).map(
+                      ([iterador, titulo], index) => {
+                        const valorCampo =
+                          usuario[iterador] ??
+                          (iterador === "numeroCodigoPostal"
+                            ? usuario.numero_codigo_postal
+                            : iterador === "sitioWeb"
+                              ? usuario.sitio_web
+                              : undefined);
+
+                        if (!valorCampo && iterador !== "direccionCompleta") {
+                          return null;
+                        }
+
+                        const editandoEsteCampo =
+                          interruptorCambio && elementoActivo === index;
+
+                        return (
+                          <section
+                            key={iterador}
+                            className={stylesPerfil.seccionElemento}
                             style={{
-                              position: "relative",
-                              height: "0",
-                              top: "0",
-                              left: "0",
-                              cursor: "pointer",
+                              alignItems: editandoEsteCampo
+                                ? "flex-start"
+                                : "center",
                             }}
                           >
+                            <h2 className={stylesPerfil.tituloSeccionFlex}>
+                              {titulo}:
+                            </h2>
                             <section
-                              className={stylesPerfil.seccionBlanco}
                               style={{
-                                position: "relative",
-                                height: "0",
-                                top: "0",
-                                left: "0",
-                                cursor: "pointer",
+                                display: "flex",
+                                justifyContent: "center",
+                                alignItems: "center",
+                                gap: "1rem",
                               }}
                             >
-                              <Image
-                                className={stylesPerfil.icono_edit}
-                                onClick={() => cambiarDescripcionPersonal()}
-                                width={20}
-                                height={20}
-                                src={`/editar-theme-black.svg`}
-                                alt="Cambiar Foto de Perfil"
-                              />
-                            </section>
-                          </label>
-                        )}
-                      </h2>
-                    </section>
-                  </section>
-                </section>
-              </section>
-            </section>
-            <section className={stylesPerfil.seccionTerciaria}>
-              <section className={stylesPerfil.seccionAjustes}>
-                <h1 className={stylesPerfil.tituloSeccionFlexEnterno}>
-                  Información Personal
-                </h1>
-                <section className={stylesPerfil.seccionFlex}>
-                  <form
-                    onSubmit={handleSubmit(enviarDatos)}
-                    className={stylesPerfil.seccionFlexInterna}
-                  >
-                    {usuario && (
-                      <>
-                        {Object.entries({
-                          nombreCompletoUsuario: "Nombre Completo",
-                          cedula: "Cédula",
-                          correoElectronicoDeUsuario: "Correo Electrónico",
-                          fechaNacimiento: "Fecha de Nacimiento",
-                          claveDesencriptada: "Contraseña",
-                          nacional: "Nacionalidad",
-                          genero: "Sexo",
-                          nombrePais: "País",
-                          nombreEstado: "Estado",
-                          nombreCiudad: "Ciudad",
-                          nombreMunicipio: "Municipio",
-                          nombreParroquia: "Parroquia",
-                          numeroCodigoPostal: "Codigo Postal",
-                          direccionCompleta: "Dirección Completa",
-                          sitioWeb: "Su Sitio Web",
-                          facebook: "Perfil de Facebook",
-                          instagram: "Perfil de Instagram",
-                          x: "Perfil de X",
-                          tiktok: "Perfil de TikTok",
-                        }).map(([iterador, titulo], index) => {
-                          if (usuario[iterador]) {
-                            return (
-                              <section
-                                key={iterador}
-                                className={stylesPerfil.seccionElemento}
-                              >
-                                <h2 className={stylesPerfil.tituloSeccionFlex}>
-                                  {titulo}:
-                                </h2>
-                                <>
-                                  {iterador === "claveDesencriptada" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={
-                                              usuario.claveDesencriptada
-                                            }
-                                            {...register(iterador, {
-                                              required:
-                                                "Introduzca una Contraseña",
-                                            })}
-                                            className={stylesPerfil.inputClave}
-                                            type={
-                                              mostrarClave ? "text" : "password"
-                                            }
-                                          />
-                                          {mostrarClave ? (
-                                            <Image
-                                              className={
-                                                stylesPerfil.icono_password
-                                              }
-                                              onClick={() =>
-                                                mostrarPassword(
-                                                  usuario.claveDesencriptada
-                                                )
-                                              }
-                                              width={20}
-                                              height={20}
-                                              src={
-                                                temaActual === "oscuro"
-                                                  ? `/BlancoAbierto.svg`
-                                                  : `/OjoNegroAbierto.svg`
-                                              }
-                                              alt="Ocultar Contraseña"
-                                            />
-                                          ) : (
-                                            <Image
-                                              className={
-                                                stylesPerfil.icono_password
-                                              }
-                                              onClick={() =>
-                                                mostrarPassword(
-                                                  usuario.claveDesencriptada
-                                                )
-                                              }
-                                              width={20}
-                                              height={20}
-                                              src={
-                                                temaActual === "oscuro"
-                                                  ? `/BlancoAbiertoOblicua.svg`
-                                                  : `/OjoNegroAbiertoOblicuo.svg`
-                                              }
-                                              alt="Mostrar Contraseña"
-                                            />
-                                          )}
-                                        </>
-                                      ) : (
-                                        <>
-                                          <input
-                                            value={usuario.claveDesencriptada}
-                                            {...register(iterador, {
-                                              required:
-                                                "Introduzca una Contraseña",
-                                            })}
-                                            readOnly
-                                            className={stylesPerfil.inputClave}
-                                            type={
-                                              mostrarClave ? "text" : "password"
-                                            }
-                                          />
-                                          {mostrarClave ? (
-                                            <Image
-                                              className={
-                                                stylesPerfil.icono_password
-                                              }
-                                              onClick={() =>
-                                                mostrarPassword(
-                                                  usuario.claveDesencriptada
-                                                )
-                                              }
-                                              width={20}
-                                              height={20}
-                                              src={
-                                                temaActual === "oscuro"
-                                                  ? `/BlancoAbierto.svg`
-                                                  : `/OjoNegroAbierto.svg`
-                                              }
-                                              alt="Ocultar Contraseña"
-                                            />
-                                          ) : (
-                                            <Image
-                                              className={
-                                                stylesPerfil.icono_password
-                                              }
-                                              onClick={() =>
-                                                mostrarPassword(
-                                                  usuario.claveDesencriptada
-                                                )
-                                              }
-                                              width={20}
-                                              height={20}
-                                              src={
-                                                temaActual === "oscuro"
-                                                  ? `/BlancoAbiertoOblicua.svg`
-                                                  : `/OjoNegroAbiertoOblicuo.svg`
-                                              }
-                                              alt="Mostrar Contraseña"
-                                            />
-                                          )}
-                                        </>
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador ===
-                                    "correoElectronicoDeUsuario" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <input
-                                          defaultValue={
-                                            usuario.correoElectronicoDeUsuario
+                              <section style={{ flex: 1, minWidth: 0 }}>
+                                {iterador === "claveDesencriptada" &&
+                                  (editandoEsteCampo ? (
+                                    <section
+                                      className={stylesPerfil.campoConIcono}
+                                    >
+                                      <input
+                                        defaultValue={
+                                          usuario.claveDesencriptada
+                                        }
+                                        {...register(iterador, {
+                                          required: "Introduzca una Contraseña",
+                                        })}
+                                        className={stylesPerfil.inputClave}
+                                        style={estilosInputEdicion}
+                                        type={
+                                          mostrarClave ? "text" : "password"
+                                        }
+                                      />
+                                      <button
+                                        type="button"
+                                        className={stylesPerfil.botonIcono}
+                                        onClick={mostrarPassword}
+                                        aria-label={
+                                          mostrarClave
+                                            ? "Ocultar contraseña"
+                                            : "Mostrar contraseña"
+                                        }
+                                      >
+                                        <Image
+                                          className={
+                                            stylesPerfil.icono_password
                                           }
-                                          {...register(iterador)}
-                                          className={stylesPerfil.inputClave}
-                                          type="email"
-                                        />
-                                      ) : (
-                                        <input
-                                          value={
-                                            usuario.correoElectronicoDeUsuario
+                                          width={20}
+                                          height={20}
+                                          src={
+                                            mostrarClave
+                                              ? temaActual === "oscuro"
+                                                ? "/BlancoAbierto.svg"
+                                                : "/OjoNegroAbierto.svg"
+                                              : temaActual === "oscuro"
+                                                ? "/BlancoAbiertoOblicua.svg"
+                                                : "/OjoNegroAbiertoOblicuo.svg"
                                           }
-                                          className={stylesPerfil.inputClave}
-                                          type="email"
-                                          readOnly
-                                        />
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "numeroCodigoPostal" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <input
-                                          defaultValue={
-                                            usuario?.numeroCodigoPostal
+                                          alt={
+                                            mostrarClave
+                                              ? "Ocultar Contraseña"
+                                              : "Mostrar Contraseña"
                                           }
-                                          {...register(iterador)}
-                                          className={stylesPerfil.inputClave}
-                                          type="number"
                                         />
-                                      ) : (
-                                        <input
-                                          value={
-                                            usuario?.numeroCodigoPostal
-                                              ? usuario.numeroCodigoPostal
-                                              : usuario.numero_codigo_postal
-                                          }
-                                          className={stylesPerfil.inputClave}
-                                          type="text"
-                                        />
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "fechaNacimiento" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={
-                                              usuario.fechaNacimiento
-                                            }
-                                            {...register(iterador)}
-                                            max={fechaActual}
-                                            className={stylesPerfil.inputClave}
-                                            type="date"
-                                          />
-                                        </>
-                                      ) : (
-                                        <input
-                                          value={usuario?.fechaNacimiento}
-                                          className={stylesPerfil.inputClave}
-                                          type="date"
-                                          readOnly
-                                        />
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "cedula" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={usuario.cedula}
-                                            {...register(iterador)}
-                                            className={stylesPerfil.inputClave}
-                                            type="number"
-                                          />
-                                        </>
-                                      ) : (
-                                        <input
-                                          value={usuario?.cedula}
-                                          className={stylesPerfil.inputClave}
-                                          type="number"
-                                          readOnly
-                                        />
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "x" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={usuario.x}
-                                            {...register(iterador)}
-                                            className={stylesPerfil.inputClave}
-                                            type="text"
-                                          />
-                                        </>
-                                      ) : (
-                                        <Link
-                                          href={usuario?.x}
-                                          className={stylesPerfil.inputClave}
-                                          target="_blank"
-                                        >
-                                          Su Perfil de X
-                                        </Link>
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "instagram" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={usuario.instagram}
-                                            {...register(iterador)}
-                                            className={stylesPerfil.inputClave}
-                                            type="text"
-                                          />
-                                        </>
-                                      ) : (
-                                        <Link
-                                          href={usuario?.instagram}
-                                          className={stylesPerfil.inputClave}
-                                          target="_blank"
-                                        >
-                                          Su Perfil de Instagram
-                                        </Link>
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "facebook" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={usuario.facebook}
-                                            {...register(iterador)}
-                                            className={stylesPerfil.inputClave}
-                                            type="text"
-                                          />
-                                        </>
-                                      ) : (
-                                        <Link
-                                          href={usuario?.facebook}
-                                          className={stylesPerfil.inputClave}
-                                          target="_blank"
-                                        >
-                                          Su Perfil de Facebook
-                                        </Link>
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "sitioWeb" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={usuario.sitio_web}
-                                            {...register(iterador)}
-                                            className={stylesPerfil.inputClave}
-                                            type="text"
-                                          />
-                                        </>
-                                      ) : (
-                                        <Link
-                                          href={
-                                            usuario?.sitio_web
-                                              ? usuario.sitio_web
-                                              : usuario.sitioWeb
-                                          }
-                                          className={stylesPerfil.inputClave}
-                                          target="_blank"
-                                        >
-                                          Su Sitio Web
-                                        </Link>
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "tiktok" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <input
-                                            defaultValue={usuario?.tiktok}
-                                            {...register(iterador)}
-                                            className={stylesPerfil.inputClave}
-                                            type="text"
-                                          />
-                                        </>
-                                      ) : (
-                                        <Link
-                                          href={usuario?.tiktok}
-                                          className={stylesPerfil.inputClave}
-                                          target="_blank"
-                                        >
-                                          Su Perfil de Tiktok
-                                        </Link>
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "direccionCompleta" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <section className="App">
-                                            <Tiptap
-                                              setDescription={setDescription}
-                                            />
-                                          </section>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Details
-                                            description={
-                                              direccionActualizada
-                                                ? direccionActualizada
-                                                : usuario?.direccionCompleta
-                                            }
-                                          />
-                                        </>
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador === "nacional" && (
-                                    <>
-                                      {interruptorCambio &&
-                                      elementoActivo === index ? (
-                                        <>
-                                          <select
-                                            className={`${stylesPerfil.input_texto} ${stylesPerfil.seleccionNacionalidad} rounded-2`}
-                                            id="nacionalidad"
-                                            {...register(iterador, {
-                                              required:
-                                                "Seleccione Una Nacionalidad",
-                                            })}
-                                          >
-                                            <option value="Venezolano">
-                                              Venezolana
-                                            </option>
-                                            <option value="Extranjero">
-                                              Extranjero
-                                            </option>
-                                          </select>
-                                        </>
-                                      ) : (
-                                        <input
-                                          defaultValue={usuario?.nacional}
-                                          className={stylesPerfil.inputClave}
-                                          type="text"
-                                          readOnly
-                                        />
-                                      )}
-                                    </>
-                                  )}
-                                  {iterador !== "claveDesencriptada" &&
-                                    iterador !== "correoElectronicoDeUsuario" &&
-                                    iterador !== "fechaNacimiento" &&
-                                    iterador !== "cedula" &&
-                                    iterador !== "nacional" &&
-                                    iterador !== "direccionCompleta" &&
-                                    iterador !== "x" &&
-                                    iterador !== "instagram" &&
-                                    iterador !== "facebook" &&
-                                    iterador !== "tiktok" &&
-                                    iterador !== "numeroCodigoPostal" &&
-                                    iterador !== "sitioWeb" && (
-                                      <>
-                                        {interruptorCambio &&
-                                        elementoActivo === index ? (
-                                          <input
-                                            {...register(iterador)}
-                                            defaultValue={usuario[iterador]}
-                                            className={stylesPerfil.inputClave}
-                                            type="text"
-                                          />
-                                        ) : (
-                                          <input
-                                            value={usuario[iterador]}
-                                            className={stylesPerfil.inputClave}
-                                            type="text"
-                                            readOnly
-                                          />
-                                        )}
-                                      </>
-                                    )}
-                                </>
-                                <label
-                                  style={{
-                                    position: "relative",
-                                    height: "0",
-                                    top: "0",
-                                    left: "0",
-                                    cursor: "pointer",
-                                  }}
-                                >
-                                  <section
-                                    className={stylesPerfil.seccionBlanco}
-                                    style={{
-                                      position: "relative",
-                                      height: "0",
-                                      top: "0",
-                                      left: "0",
-                                      cursor: "pointer",
-                                    }}
-                                  >
-                                    <Image
-                                      className={stylesPerfil.icono_edit}
-                                      onClick={() => cambiarElemento(index)}
-                                      width={20}
-                                      height={20}
-                                      src={`/editar-theme-black.svg`}
-                                      alt="Cambiar Foto de Perfil"
+                                      </button>
+                                    </section>
+                                  ) : (
+                                    <p style={estilosTextoLectura}>••••••••</p>
+                                  ))}
+
+                                {iterador === "correoElectronicoDeUsuario" &&
+                                  (editandoEsteCampo ? (
+                                    <input
+                                      defaultValue={correoMostrado}
+                                      {...register(iterador)}
+                                      className={stylesPerfil.inputClave}
+                                      style={estilosInputEdicion}
+                                      type="email"
                                     />
-                                  </section>
-                                </label>
+                                  ) : (
+                                    <p style={estilosTextoLectura}>
+                                      {correoMostrado}
+                                    </p>
+                                  ))}
+
+                                {iterador === "numeroCodigoPostal" &&
+                                  (editandoEsteCampo ? (
+                                    <input
+                                      defaultValue={valorCampo}
+                                      {...register(iterador)}
+                                      className={stylesPerfil.inputClave}
+                                      style={estilosInputEdicion}
+                                      type="text"
+                                    />
+                                  ) : (
+                                    <p style={estilosTextoLectura}>
+                                      {valorCampo}
+                                    </p>
+                                  ))}
+
+                                {iterador === "fechaNacimiento" &&
+                                  (editandoEsteCampo ? (
+                                    <input
+                                      defaultValue={valorCampo}
+                                      {...register(iterador)}
+                                      max={fechaActual}
+                                      className={stylesPerfil.inputClave}
+                                      style={estilosInputEdicion}
+                                      type="date"
+                                    />
+                                  ) : (
+                                    <p style={estilosTextoLectura}>
+                                      {valorCampo}
+                                    </p>
+                                  ))}
+
+                                {iterador === "cedula" &&
+                                  (editandoEsteCampo ? (
+                                    <input
+                                      defaultValue={usuario.cedula}
+                                      {...register(iterador)}
+                                      className={stylesPerfil.inputClave}
+                                      style={estilosInputEdicion}
+                                      type="text"
+                                    />
+                                  ) : (
+                                    <p style={estilosTextoLectura}>
+                                      {usuario.cedula}
+                                    </p>
+                                  ))}
+
+                                {[
+                                  "x",
+                                  "instagram",
+                                  "facebook",
+                                  "sitioWeb",
+                                  "tiktok",
+                                ].includes(iterador) &&
+                                  (editandoEsteCampo ? (
+                                    <input
+                                      defaultValue={valorCampo}
+                                      {...register(iterador)}
+                                      className={stylesPerfil.inputClave}
+                                      style={estilosInputEdicion}
+                                      type="text"
+                                    />
+                                  ) : (
+                                    <Link
+                                      href={normalizarUrlExterna(valorCampo)}
+                                      className={stylesPerfil.enlaceExterno}
+                                      style={estilosTextoLectura}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      {valorCampo}
+                                    </Link>
+                                  ))}
+
+                                {iterador === "direccionCompleta" &&
+                                  (editandoEsteCampo ? (
+                                    <section
+                                      className={stylesPerfil.editorContenedor}
+                                    >
+                                      <Tiptap setDescription={setDescription} />
+                                    </section>
+                                  ) : (
+                                    <section
+                                      className={stylesPerfil.detalleTexto}
+                                    >
+                                      <Details
+                                        description={
+                                          direccionActualizada ||
+                                          usuario?.direccionCompleta ||
+                                          ""
+                                        }
+                                      />
+                                    </section>
+                                  ))}
+
+                                {iterador === "nacional" &&
+                                  (editandoEsteCampo ? (
+                                    <select
+                                      defaultValue={valorCampo}
+                                      className={stylesPerfil.selectCampo}
+                                      style={estilosInputEdicion}
+                                      id="nacionalidad"
+                                      {...register(iterador, {
+                                        required: "Seleccione Una Nacionalidad",
+                                      })}
+                                    >
+                                      <option value="Venezolano">
+                                        Venezolana
+                                      </option>
+                                      <option value="Extranjero">
+                                        Extranjero
+                                      </option>
+                                    </select>
+                                  ) : (
+                                    <p style={estilosTextoLectura}>
+                                      {valorCampo}
+                                    </p>
+                                  ))}
+
+                                {![
+                                  "claveDesencriptada",
+                                  "correoElectronicoDeUsuario",
+                                  "fechaNacimiento",
+                                  "cedula",
+                                  "nacional",
+                                  "direccionCompleta",
+                                  "x",
+                                  "instagram",
+                                  "facebook",
+                                  "tiktok",
+                                  "numeroCodigoPostal",
+                                  "sitioWeb",
+                                ].includes(iterador) &&
+                                  (editandoEsteCampo ? (
+                                    <input
+                                      defaultValue={valorCampo}
+                                      {...register(iterador)}
+                                      className={stylesPerfil.inputClave}
+                                      style={estilosInputEdicion}
+                                      type="text"
+                                    />
+                                  ) : (
+                                    <p style={estilosTextoLectura}>
+                                      {valorCampo}
+                                    </p>
+                                  ))}
                               </section>
-                            );
-                          }
-                        })}
-                        {interruptorCambio && (
-                          <button
-                            style={{
-                              position: "fixed",
-                              left: "2rem",
-                              bottom: "1rem",
-                              background: "#0f0f0fbf",
-                            }}
-                            className={stylesPerfil.seccionElemento}
-                            type="submit"
-                          >
-                            Guardar Cambios
-                          </button>
-                        )}
-                      </>
+
+                              <button
+                                type="button"
+                                className={stylesPerfil.botonIcono}
+                                onClick={() => cambiarElemento(index)}
+                                aria-label={`Editar ${titulo}`}
+                              >
+                                <Image
+                                  className={stylesPerfil.icono_edit}
+                                  width={20}
+                                  height={20}
+                                  src={iconoEditar}
+                                  alt={`Editar ${titulo}`}
+                                />
+                              </button>
+                            </section>
+                          </section>
+                        );
+                      },
                     )}
-                  </form>
-                </section>
+
+                  {interruptorCambio && (
+                    <section
+                      className={stylesPerfil.accionesEdicion}
+                      style={estilosFilaAcciones}
+                    >
+                      <button
+                        disabled={guardandoPerfil}
+                        className={stylesPerfil.botonGuardarFijo}
+                        type="submit"
+                      >
+                        {guardandoPerfil ? "Guardando..." : "Guardar Cambios"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={guardandoPerfil}
+                        className={stylesPerfil.botonCancelar}
+                        style={estilosBotonCancelar}
+                        onClick={cancelarEdicionCampos}
+                      >
+                        Cancelar
+                      </button>
+                    </section>
+                  )}
+                </form>
               </section>
             </section>
           </section>
-        </main>
-      </body>
-    </>
+        </section>
+      </main>
+    </section>
   );
 };
 

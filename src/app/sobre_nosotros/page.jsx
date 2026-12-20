@@ -4,47 +4,44 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import axios from "axios";
-import Details from "@/componentes/tiptap/DetailsTres";
-import DetailsCuatro from "@/componentes/tiptap/DetailsCuatro";
-import { Tiptap } from "@/componentes/tiptap/TipTap";
+import Details from "@/componentes/DetallesGenerales/DetailsTres";
+import DetailsCuatro from "@/componentes/DetallesGenerales/DetailsCuatro";
+import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 import { useRouter } from "next/navigation";
-import "../CSS/App.css";
-import stylesNosotros from "../CSS/styles-sobreNosotros.module.css";
+import "../CSS/aplicacion.css";
+import stylesNosotros from "../CSS/styles-sobre-nosotros.module.css";
 
 const SobreNosotros = () => {
   const router = useRouter();
-  const [usuario, setUsuario] = useState();
-  const [imagen, setImagen] = useState();
-  const [nombreImagen, setNombreImagen] = useState();
+  const [usuario, setUsuario] = useState(null);
   const [perfilCerrado, setPerfilCerrado] = useState(false);
   const [description, setDescription] = useState("");
   const [currentEditIndex, setCurrentEditIndex] = useState(null);
   const [descriptions, setDescriptions] = useState([]);
   const [nombreDeUsuario, setNombreDeUsuario] = useState("");
 
-  useEffect(() => {
-    const obtenerPerfil = async () => {
-      if (perfilCerrado) return;
-      try {
-        const respuesta = await axios.get("../API/perfil");
-        const usuarioActivo = respuesta.data.sesionUsuario;
-        setUsuario(usuarioActivo);
-      } catch (error) {
-        console.log(error);
-      }
-    };
-    obtenerPerfil();
-  }, [perfilCerrado]);
-
-  useEffect(() => {
-    if (usuario) {
-      const nombreCompleto = usuario.nombreCompletoUsuario || "";
-      const nombreApellido = nombreCompleto.split(" ");
-      setNombreDeUsuario(
-        `${nombreApellido[0] || ""} ${nombreApellido[2] || ""}`
-      );
-    }
-  }, [usuario]);
+  const [descriptionA, setDescriptionA] = useState("");
+  const [currentEditIndexA, setCurrentEditIndexA] = useState(null);
+  const [descriptionsA, setDescriptionsA] = useState([
+    {
+      id: 6,
+      titulo: "Historia",
+      urlApi: "/API/descripcionInicial/6",
+      contenido: "",
+    },
+    {
+      id: 7,
+      titulo: "Misión",
+      urlApi: "/API/descripcionInicial/7",
+      contenido: "",
+    },
+    {
+      id: 8,
+      titulo: "Visión",
+      urlApi: "/API/descripcionInicial/8",
+      contenido: "",
+    },
+  ]);
 
   const listItemsData = [
     { label: "Innovación", apiUrl: "/API/descripcionInicial/2" },
@@ -53,28 +50,72 @@ const SobreNosotros = () => {
     { label: "Responsabilidad Social", apiUrl: "/API/descripcionInicial/5" },
   ];
 
+  // Obtener perfil de usuario activo
+  useEffect(() => {
+    const obtenerPerfil = async () => {
+      if (perfilCerrado) return;
+      try {
+        const respuesta = await axios.get("../API/perfil");
+        setUsuario(respuesta.data.sesionUsuario || null);
+      } catch (error) {
+        console.error("Error al obtener perfil:", error);
+      }
+    };
+    obtenerPerfil();
+  }, [perfilCerrado]);
+
+  // Formatear nombre y apellido
+  useEffect(() => {
+    if (usuario) {
+      const nombreCompleto = usuario.nombreCompletoUsuario || "";
+      const partes = nombreCompleto.trim().split(/\s+/);
+      setNombreDeUsuario(
+        partes.length >= 3
+          ? `${partes[0]} ${partes[2]}`
+          : `${partes[0] || ""} ${partes[1] || ""}`.trim(),
+      );
+    }
+  }, [usuario]);
+
+  // Cargar servicios / pilares
   useEffect(() => {
     const fetchDescriptions = async () => {
       try {
         const responses = await Promise.all(
-          listItemsData.map((item) => axios.get(item.apiUrl))
+          listItemsData.map((item) => axios.get(item.apiUrl)),
         );
         const data = responses.map((response) => response.data);
-        console.log(data.flat(1));
         setDescriptions(data.flat(1));
       } catch (error) {
-        console.log(error);
+        console.error("Error al cargar servicios:", error);
       }
     };
     fetchDescriptions();
+  }, []);
+
+  // Cargar Historia, Misión y Visión
+  useEffect(() => {
+    const fetchDescriptionsA = async () => {
+      try {
+        const responses = await Promise.all(
+          descriptionsA.map((item) => axios.get(item.urlApi)),
+        );
+        const data = responses.map((response) => response.data);
+        setDescriptionsA(data.flat(1));
+      } catch (error) {
+        console.error("Error al cargar identidad corporativa:", error);
+      }
+    };
+    fetchDescriptionsA();
   }, []);
 
   const cerrarPerfil = async () => {
     try {
       await axios.get("../API/cerrarPerfil");
       setPerfilCerrado(true);
+      setUsuario(null);
     } catch (error) {
-      console.log(error);
+      console.error("Error al cerrar sesión:", error);
     } finally {
       router.push("/");
     }
@@ -87,362 +128,279 @@ const SobreNosotros = () => {
 
   const guardarCambios = async () => {
     try {
+      if (currentEditIndex === null || currentEditIndex === undefined) return;
       const item = listItemsData[currentEditIndex];
-      const response = await axios.put(item.apiUrl, { description });
+      if (!item) return;
+
+      const response = await axios.put(item.apiUrl, {
+        contenido: description,
+        description,
+      });
+
+      const actualizado = response.data?.data ?? response.data ?? {};
       const newDescriptions = [...descriptions];
-      newDescriptions[currentEditIndex] = response.data;
+      newDescriptions[currentEditIndex] = {
+        ...newDescriptions[currentEditIndex],
+        ...actualizado,
+        contenido: actualizado.contenido ?? description,
+      };
       setDescriptions(newDescriptions);
       setCurrentEditIndex(null);
     } catch (error) {
-      console.log(error);
+      console.error("Error al guardar cambios:", error);
     }
   };
 
-  const agregarImagen = async (event) => {
-    const formData = new FormData();
-    const archivo = event.target.files[0];
-    if (archivo) {
-      setNombreImagen(archivo.name);
-      formData.append("archivo", archivo);
-      try {
-        const respuesta = await axios.post("../API/perfil", formData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
-        const fotodePerfil = respuesta.data.fotoPerfil;
-        if (fotodePerfil) setImagen(fotodePerfil);
-      } catch (error) {
-        console.log(error.response ? error.response.data : error);
-      }
-    }
+  const cambiarElementoA = (index) => {
+    setCurrentEditIndexA(index);
+    setDescriptionA(descriptionsA[index]?.contenido || "");
   };
-  const [descriptionA, setDescriptionA] = useState("");
-  const [currentEditIndexA, setCurrentEditIndexA] = useState(null);
-  const [descriptionsA, setDescriptionsA] = useState([
-    {
-      id: 6,
-      title: "Historia",
-      urlApi: "/API/descripcionInicial/6",
-      contenido: "",
-    },
-    {
-      id: 7,
-      title: "Misión",
-      urlApi: "/API/descripcionInicial/7",
-      contenido: "",
-    },
-    {
-      id: 8,
-      title: "Visión",
-      urlApi: "/API/descripcionInicial/8",
-      contenido: "",
-    },
-  ]);
 
   const guardarCambiosA = async (index) => {
     try {
       const item = descriptionsA[index];
-      console.log(item);
-      console.log(descriptionA);
-      const response = await axios.put(
-        `/API/descripcionInicial/${item.id_option}`,
-        {
-          descriptionA,
-        }
-      );
-      console.log(response);
+      const optionId = item?.id_option ?? item?.id;
+      if (!optionId) return;
+
+      const response = await axios.put(`/API/descripcionInicial/${optionId}`, {
+        contenido: descriptionA,
+        titulo: item?.titulo ?? item?.title,
+      });
+
+      const actualizado = response.data?.data ?? {};
       const newDescriptions = [...descriptionsA];
-      newDescriptions[currentEditIndexA].contenido = descriptionA;
+      newDescriptions[index] = {
+        ...newDescriptions[index],
+        ...actualizado,
+        contenido: actualizado.contenido ?? descriptionA,
+      };
       setDescriptionsA(newDescriptions);
       setCurrentEditIndexA(null);
     } catch (error) {
-      console.log(error);
+      console.error("Error al guardar cambios de identidad:", error);
     }
   };
 
-  useEffect(() => {
-    const fetchDescriptionsA = async () => {
-      try {
-        const responses = await Promise.all(
-          descriptionsA.map((item) => axios.get(item.urlApi))
-        );
-        const data = responses.map((response) => response.data);
+  const esAdministrador =
+    usuario !== null &&
+    usuario !== undefined &&
+    usuario.idRol !== 2 &&
+    usuario.idRol !== 3;
 
-        console.log(data);
-        setDescriptionsA(data.flat(1));
-      } catch (error) {
-        console.log(error);
-      }
-    };
-
-    fetchDescriptionsA();
-  }, []);
-
-  const cambiarElementoA = (index) => {
-    setCurrentEditIndexA(index);
-    console.log(index);
-    setDescriptionA(descriptionsA[index].contenido || "");
-  };
   return (
-    <>
-      <head>
-        <title>Sobre Nosotros - EpíComputers</title>
-        <link rel="icon" href="./IMG/IconoNoLineal.png" />
-      </head>
-      <body id={stylesNosotros.body}>
-        <header className={stylesNosotros.header}>
-          <Link href="/" className={stylesNosotros.enlaceNormal}>
-            <h1 className={stylesNosotros.tituloHeader}>EpíComputers</h1>
+    <section className={stylesNosotros.contenedorBody}>
+      {/* BARRA DE NAVEGACIÓN */}
+      <header className={stylesNosotros.header}>
+        <Link href="/" className={stylesNosotros.enlaceNormal}>
+          <h1 className={stylesNosotros.tituloHeader}>EpíComputers</h1>
+        </Link>
+
+        <nav className={stylesNosotros.seccionEnlace}>
+          <Link className={stylesNosotros.enlace} href="/noticias">
+            Noticias
           </Link>
-          <section
-            className={`${stylesNosotros.seccionEnlace} ${stylesNosotros.seccionEnlaceAumentada}`}
+          <Link
+            className={`${stylesNosotros.enlace} ${stylesNosotros.enlaceActivo}`}
+            href="/sobre_nosotros"
           >
-            <Link className={stylesNosotros.enlace} href="/noticias">
-              Noticias
-            </Link>
-            <Link className={stylesNosotros.enlace} href="/sobre_nosotros">
-              Sobre Nosotros
-            </Link>
-            <Link className={stylesNosotros.enlace} href="/contactanos">
-              Contáctanos
-            </Link>
-          </section>
-          <section className={stylesNosotros.seccionEnlace}>
-            {usuario ? (
-              <>
-                <Link
-                  href="/perfil"
-                  className={`${stylesNosotros.enlace} ${stylesNosotros.usuarioPerfil}`}
-                  style={{ border: "none" }}
-                >
-                  <Image
-                    className={stylesNosotros.imagenes}
-                    width={35}
-                    height={20}
-                    src={usuario?.fotoPerfil || "/IMG/epigrafe73.png"}
-                    alt={nombreImagen || "Imagen de Perfil Por Defecto"}
-                  />
-                  <section style={{ wordBreak: "keep-all" }}>
-                    <section>{nombreDeUsuario}</section>
-                    <section>{usuario.correoElectronicoDeUsuario}</section>
-                  </section>
-                </Link>
-                <button
-                  className={`${stylesNosotros.enlace} ${stylesNosotros.usuarioPerfil}`}
-                  onClick={cerrarPerfil}
-                >
-                  Cerrar Sesión
-                </button>
-              </>
-            ) : (
-              <>
-                <Link className={stylesNosotros.enlace} href="/iniciar_sesion">
-                  Iniciar Sesión
-                </Link>
-                <Link className={stylesNosotros.enlace} href="/registro">
-                  Registrarse
-                </Link>
-              </>
-            )}
-          </section>
-        </header>
-        <main>
-          <section
-            className={`${stylesNosotros.main} ${stylesNosotros.seccionSecundariaAjuste}`}
-          >
-            <section
-              className={`${stylesNosotros.seccionPrincipal} ${stylesNosotros.seccionSecundariaAjuste}`}
-            >
-              <section
-                className={stylesNosotros.seccionGrid}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+            Sobre Nosotros
+          </Link>
+          <Link className={stylesNosotros.enlace} href="/contactanos">
+            Contáctanos
+          </Link>
+        </nav>
+
+        <section className={stylesNosotros.seccionEnlace}>
+          {usuario ? (
+            <>
+              <Link
+                href="/perfil"
+                className={`${stylesNosotros.enlace} ${stylesNosotros.usuarioPerfil}`}
               >
-                <h1 style={{ textAlign: "center", margin: "0" }}>
-                  Sobre EpíComputers
-                </h1>
-              </section>
-            </section>
-          </section>
-          <section className={stylesNosotros.main}>
-            <section className={stylesNosotros.seccionSecundaria}>
-              <section className={stylesNosotros.seccionAjustes}>
-                <h1 style={{ textAlign: "center", marginBottom: "4%" }}>
-                  Servicios de Nuestra Empresa
-                </h1>
-                <section className={stylesNosotros.seccionFlex}>
-                  <section>
-                    <ul>
-                      {descriptions.map((item, index) => (
-                        <section
-                          key={index}
-                          style={{
-                            textAlign: "center",
-                          }}
-                        >
-                          {currentEditIndex === index ? (
-                            <section
-                              className="App"
-                              style={{
-                                width: "auto",
-                                marginBottom: "1rem",
-                              }}
-                            >
-                              <Tiptap setDescription={setDescription} />
-                              <button
-                                style={{
-                                  position: "fixed",
-                                  bottom: "2rem",
-                                  right: "3rem",
-                                  borderRadius: "5px",
-                                  padding: "1%",
-                                  background: "#eeeeeebf",
-                                  color: "#0f0f0f",
-                                  zIndex: "1000",
-                                  fontSize: "16px",
-                                }}
-                                className={stylesNosotros.seccionElemento}
-                                onClick={guardarCambios}
-                              >
-                                Guardar Cambios
-                              </button>
-                            </section>
-                          ) : (
-                            <section>
-                              <Details
-                                description={
-                                  item?.contenido || "Descripción No Disponible"
-                                }
-                              />
-                              {currentEditIndex !== index &&
-                                usuario?.idRol !== 2 &&
-                                usuario?.idRol !== 3 &&
-                                usuario !== undefined && (
-                                  <label
-                                    style={{
-                                      cursor: "pointer",
-                                    }}
-                                  >
-                                    <Image
-                                      className={stylesNosotros.icono_edit}
-                                      onClick={() => cambiarElemento(index)}
-                                      width={50}
-                                      height={50}
-                                      style={{ width: "2rem" }}
-                                      src={`/editar-theme-black.svg`}
-                                      alt="Cambiar Descripción Inicial"
-                                    />
-                                  </label>
-                                )}
-                            </section>
-                          )}
-                        </section>
-                      ))}
-                    </ul>
-                  </section>
-                </section>
-              </section>
-            </section>
-            <section className={stylesNosotros.main}>
-              <section
-                className={stylesNosotros.seccionPrincipal}
-                style={{ width: "97%" }}
+                <Image
+                  className={stylesNosotros.imagenes}
+                  width={34}
+                  height={34}
+                  src={usuario?.fotoPerfil || "/Imagenes/epigrafe73.png"}
+                  alt="Foto de perfil"
+                />
+                <span className={stylesNosotros.infoUsuario}>
+                  <span className={stylesNosotros.nombreUsuario}>
+                    {nombreDeUsuario}
+                  </span>
+                  <span className={stylesNosotros.correoUsuario}>
+                    {usuario.correoElectronicoDeUsuario}
+                  </span>
+                </span>
+              </Link>
+              <button
+                type="button"
+                className={stylesNosotros.enlace}
+                onClick={cerrarPerfil}
               >
-                <section className={stylesNosotros.seccionGrid}>
-                  <h1 style={{ textAlign: "center" }}>EpíComputers...</h1>
-                  <section style={{ marginTop: "2%" }}>
-                    {descriptionsA.map((item, index) => (
-                      <section key={index}>
-                        {currentEditIndexA === index ? (
-                          <section
-                            className="App"
-                            style={{
-                              width: "auto",
-                              marginBottom: "1rem",
-                            }}
-                          >
-                            <Tiptap setDescription={setDescriptionA} />
-                            <button
-                              style={{
-                                position: "fixed",
-                                bottom: "2rem",
-                                right: "3rem",
-                                borderRadius: "5px",
-                                padding: "1%",
-                                background: "#eeeeeebf",
-                                color: "#0f0f0f",
-                                zIndex: "1000",
-                                fontSize: "16px",
-                              }}
-                              className={stylesNosotros.seccionElemento}
-                              onClick={() => guardarCambiosA(index)}
-                            >
-                              Guardar Cambios
-                            </button>
-                          </section>
-                        ) : (
-                          <section>
-                            <h1
-                              style={{
-                                textAlign: "center",
-                              }}
-                            >
-                              {item.titulo}
-                            </h1>
-                            <section
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: "1rem",
-                              }}
-                            >
-                              <DetailsCuatro
-                                description={
-                                  item?.contenido || "Descripción No Disponible"
-                                }
-                              />
-                              {currentEditIndexA !== index &&
-                                usuario?.idRol !== 2 &&
-                                usuario?.idRol !== 3 &&
-                                usuario !== undefined && (
-                                  <label
-                                    style={{
-                                      cursor: "pointer",
-                                    }}
-                                  >
-                                    <Image
-                                      className={stylesNosotros.icono_edit}
-                                      onClick={() => cambiarElementoA(index)}
-                                      width={100}
-                                      height={100}
-                                      style={{
-                                        color: "transparent",
-                                        width: "11rem",
-                                        height: "3rem",
-                                      }}
-                                      src={`/editar-theme-black.svg`}
-                                      alt="Cambiar Descripción Inicial"
-                                    />
-                                  </label>
-                                )}
-                            </section>
-                          </section>
-                        )}
+                Cerrar Sesión
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className={stylesNosotros.enlace} href="/iniciar_sesion">
+                Iniciar Sesión
+              </Link>
+              <Link className={stylesNosotros.enlace} href="/registro">
+                Registrarse
+              </Link>
+            </>
+          )}
+        </section>
+      </header>
+
+      {/* CONTENIDO PRINCIPAL */}
+      <main className={stylesNosotros.contenedorPrincipal}>
+        <section className={stylesNosotros.bannerHero}>
+          <h1 className={stylesNosotros.tituloHero}>Sobre EpíComputers</h1>
+          <p className={stylesNosotros.subtituloHero}>
+            Conoce nuestros valores, servicios y el propósito que impulsa cada
+            solución tecnológica.
+          </p>
+        </section>
+
+        <section className={stylesNosotros.gridContenido}>
+          {/* COLUMNA IZQUIERDA: SERVICIOS Y VALORES */}
+          <section className={stylesNosotros.tarjetaSeccion}>
+            <h2 className={stylesNosotros.tituloSeccion}>
+              Servicios de Nuestra Empresa
+            </h2>
+
+            <ul className={stylesNosotros.listaElementos}>
+              {descriptions.map((item, index) => (
+                <li key={index} className={stylesNosotros.bloqueItem}>
+                  {currentEditIndex === index ? (
+                    <section>
+                      <section className={stylesNosotros.contenedorEditor}>
+                        <Tiptap setDescription={setDescription} />
                       </section>
-                    ))}
-                  </section>
-                </section>
-              </section>
+                      <section className={stylesNosotros.accionesEdicion}>
+                        <button
+                          type="button"
+                          className={stylesNosotros.botonCancelar}
+                          onClick={() => setCurrentEditIndex(null)}
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          className={stylesNosotros.botonGuardar}
+                          onClick={guardarCambios}
+                        >
+                          Guardar Cambios
+                        </button>
+                      </section>
+                    </section>
+                  ) : (
+                    <section className={stylesNosotros.cuerpoBloque}>
+                      <section className={stylesNosotros.contenidoTexto}>
+                        <Details
+                          description={
+                            item?.contenido || "Descripción no disponible"
+                          }
+                        />
+                      </section>
+
+                      {esAdministrador && (
+                        <button
+                          type="button"
+                          className={stylesNosotros.botonEditar}
+                          onClick={() => cambiarElemento(index)}
+                          title="Editar sección"
+                          aria-label="Editar sección"
+                        >
+                          <Image
+                            className={stylesNosotros.icono_edit}
+                            width={20}
+                            height={20}
+                            src="/editar-theme-black.svg"
+                            alt="Editar"
+                          />
+                        </button>
+                      )}
+                    </section>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* COLUMNA DERECHA: HISTORIA, MISIÓN Y VISIÓN */}
+          <section className={stylesNosotros.tarjetaSeccion}>
+            <h2 className={stylesNosotros.tituloSeccion}>EpíComputers...</h2>
+
+            <section className={stylesNosotros.listaElementos}>
+              {descriptionsA.map((item, index) => (
+                <article key={index} className={stylesNosotros.bloqueItem}>
+                  {currentEditIndexA === index ? (
+                    <section>
+                      <section className={stylesNosotros.contenedorEditor}>
+                        <Tiptap setDescription={setDescriptionA} />
+                      </section>
+                      <section className={stylesNosotros.accionesEdicion}>
+                        <button
+                          type="button"
+                          className={stylesNosotros.botonCancelar}
+                          onClick={() => setCurrentEditIndexA(null)}
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          className={stylesNosotros.botonGuardar}
+                          onClick={() => guardarCambiosA(index)}
+                        >
+                          Guardar Cambios
+                        </button>
+                      </section>
+                    </section>
+                  ) : (
+                    <>
+                      <header className={stylesNosotros.encabezadoBloque}>
+                        <h3 className={stylesNosotros.tituloBloque}>
+                          {item.titulo || item.title}
+                        </h3>
+
+                        {esAdministrador && (
+                          <button
+                            type="button"
+                            className={stylesNosotros.botonEditar}
+                            onClick={() => cambiarElementoA(index)}
+                            title={`Editar ${item.titulo || item.title}`}
+                            aria-label={`Editar ${item.titulo || item.title}`}
+                          >
+                            <Image
+                              className={stylesNosotros.icono_edit}
+                              width={20}
+                              height={20}
+                              src="/editar-theme-black.svg"
+                              alt="Editar"
+                            />
+                          </button>
+                        )}
+                      </header>
+
+                      <section className={stylesNosotros.contenidoTexto}>
+                        <DetailsCuatro
+                          description={
+                            item?.contenido || "Descripción no disponible"
+                          }
+                        />
+                      </section>
+                    </>
+                  )}
+                </article>
+              ))}
             </section>
           </section>
-        </main>
-      </body>
-    </>
+        </section>
+      </main>
+    </section>
   );
 };
 

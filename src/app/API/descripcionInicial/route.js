@@ -1,56 +1,69 @@
-import { serialize } from "cookie";
-import { sign, verify } from "jsonwebtoken";
 import { NextResponse } from "next/server";
-import { cmsConexion } from "@/db/database";
+import { verify } from "jsonwebtoken";
+import { consultar } from "@/mysql/base-de-datos";
+
+const JWT_SECRET = process.env.JWT_SECRET || "secret";
+
+function verificarCookie(request) {
+  const token = request.cookies.get("cookieInformacion")?.value;
+
+  if (!token) {
+    return {
+      error: "La cookie 'cookieInformacion' no se encontró en la solicitud.",
+      status: 401,
+    };
+  }
+
+  try {
+    const payload = verify(token, JWT_SECRET);
+    return { payload, status: 200 };
+  } catch {
+    return {
+      error: "El token JWT es inválido o ha expirado.",
+      status: 401,
+    };
+  }
+}
 
 export const GET = async (request) => {
+  const auth = verificarCookie(request);
+  if (auth.error) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   try {
-    const cookieValue = request.cookies.get("cookieInformacion").value;
-    console.log(cookieValue);
+    const { searchParams } = new URL(request.url);
+    const interfazRaw = searchParams.get("interfaz");
 
-    const verificacionCookie = verify(cookieValue, "secret");
-    console.log(verificacionCookie);
+    if (interfazRaw !== null) {
+      const idInterfaz = Number(interfazRaw);
+      if (!Number.isInteger(idInterfaz) || idInterfaz <= 0) {
+        return NextResponse.json(
+          {
+            error: "El parámetro 'interfaz' debe ser un número entero válido.",
+          },
+          { status: 400 },
+        );
+      }
 
-    if (!cookieValue) {
-      throw new Error(
-        "La cookie 'cookieInformacion' no se encontró en la solicitud."
+      const filasFiltradas = await consultar(
+        "cms",
+        "SELECT id_option, id_interfaz, titulo, contenido FROM options WHERE id_interfaz = ? ORDER BY id_option ASC;",
+        [idInterfaz],
       );
+      return NextResponse.json(filasFiltradas, { status: 200 });
     }
 
-    const consultaActualizacionPerfil = `SELECT contenido FROM options as opt WHERE opt.id_interfaz = 2;`;
-    const actualizacionPerfil = await cmsConexion.query(
-      consultaActualizacionPerfil
-    );
+    const consulta =
+      "SELECT id_option, id_interfaz, titulo, contenido FROM options ORDER BY id_option ASC;";
+    const filas = await consultar("cms", consulta);
 
-    console.log(actualizacionPerfil);
-
-    const response = new NextResponse(JSON.stringify(actualizacionPerfil));
-    return response;
+    return NextResponse.json(filas, { status: 200 });
   } catch (error) {
-    // Manejar errores
-    console.error("Error al modificar la cookie con JWT:", error);
-    return new NextResponse("Error interno del servidor", { status: 500 });
-  }
-};
-
-export const PUT = async (request) => {
-  const description = await request.json();
-  console.log(description);
-  try {
-
-
-    const consultaActualizacionPerfil = `UPDATE options AS opt SET opt.contenido = ? WHERE id_interfaz = 2;`;
-    const actualizacionPerfil = await cmsConexion.query(
-      consultaActualizacionPerfil,
-      [description]
+    console.error("Error en GET al listar options:", error);
+    return NextResponse.json(
+      { error: "Error interno del servidor" },
+      { status: 500 },
     );
-
-    console.log(actualizacionPerfil)
-
-    const response = new NextResponse(JSON.stringify(description));
-    return response;
-  } catch (error) {
-    console.error("Error al modificar la cookie con JWT:", error);
-    return new NextResponse("Error interno del servidor", { status: 500 });
   }
 };

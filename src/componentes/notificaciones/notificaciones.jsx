@@ -1,64 +1,45 @@
+"use client";
+
 import stylesNotificacion from "../CSSComponentes/notificaciones.module.css";
 import "../../app/animate.min.css";
 
-export const Notificacion = ({ usuarioRegistrado, estatusActivo }) => {
+export const Notificacion = ({
+  usuarioRegistrado = false,
+  estatusActivo = false,
+  mensaje = "Ha Sido Registrado Correctamente.",
+  mostrarInactiva = false,
+}) => {
+  if (!usuarioRegistrado && !mostrarInactiva) {
+    return null;
+  }
+
+  const claseAnimacion = usuarioRegistrado
+    ? "animate__fadeInUp"
+    : "animate__fadeOutDown";
+
+  const clasesInternas = [
+    stylesNotificacion.sectionInformacionEliminar,
+    estatusActivo ? stylesNotificacion.especialMente : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <>
-      {usuarioRegistrado ? (
-        <>
-          <section
-            style={{
-              width: "auto",
-              background: "#008000",
-              color: "#eeeeee",
-            }}
-            className={`animate__animated ${stylesNotificacion.sectionEliminar} animate__fadeInUp`}
-          >
-            <section
-              className={`${
-                estatusActivo
-                  ? `${stylesNotificacion.sectionInformacionEliminar} ${stylesNotificacion.especialMente}`
-                  : stylesNotificacion.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${stylesNotificacion.contenedor} animate__animated`}
-              >
-                <h2 className={stylesNotificacion.tituloSection}>
-                  Ha Sido Registrado Correctamente.
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      ) : (
-        <>
-          <section
-            style={{
-              width: "auto",
-              background: "#008000",
-              color: "#eeeeee",
-            }}
-            className={`animate__animated ${stylesNotificacion.sectionEliminar} animate__fadeOutDown`}
-          >
-            <section
-              className={`${
-                estatusActivo
-                  ? `${stylesNotificacion.sectionInformacionEliminar} ${stylesNotificacion.especialMente}`
-                  : stylesNotificacion.sectionInformacionEliminar
-              }`}
-            >
-              <section
-                className={`${stylesNotificacion.contenedor} animate__animated`}
-              >
-                <h2 className={stylesNotificacion.tituloSection}>
-                  Ha Sido Registrado Correctamente.
-                </h2>
-              </section>
-            </section>
-          </section>
-        </>
-      )}
-    </>
+    <section
+      role="status"
+      aria-live="polite"
+      style={{
+        width: "auto",
+        background: "#008000",
+        color: "#eeeeee",
+      }}
+      className={`animate__animated ${stylesNotificacion.sectionEliminar} ${claseAnimacion}`}
+    >
+      <section className={clasesInternas}>
+        <section className={stylesNotificacion.contenedor}>
+          <h2 className={stylesNotificacion.tituloSection}>{mensaje}</h2>
+        </section>
+      </section>
+    </section>
   );
 };

@@ -1,188 +1,194 @@
 import { serialize } from "cookie";
 import { sign, verify } from "jsonwebtoken";
 import { NextResponse } from "next/server";
-import { cmsConexion } from "@/db/database";
+import { hash } from "bcryptjs";
+import { consultar } from "@/mysql/base-de-datos";
+
+const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
+const DB_CMS = process.env.DB_CMS_NAME || "cms";
+const THIRTY_DAYS_IN_SECONDS = 60 * 60 * 24 * 30;
+
+function extraerFilas(resultado) {
+  if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
+    return resultado[0];
+  }
+  return Array.isArray(resultado) ? resultado : [];
+}
+
+function tieneValor(valor) {
+  return valor !== undefined && valor !== null && String(valor).trim() !== "";
+}
 
 export const PUT = async (request) => {
   try {
-    const {
-      datos: {
-        nombreCompletoUsuario,
-        cedula,
-        correoElectronicoDeUsuario,
-        fechaNacimiento,
-        claveDesencriptada,
-        nacional,
-        genero,
-        nombrePais,
-        nombreEstado,
-        nombreCiudad,
-        nombreMunicipio,
-        nombreParroquia,
-        numeroCodigoPostal,
-        sitioWeb,
-        facebook,
-        instagram,
-        x,
-        tiktok,
-      },
-      direccionCompleta,
-      descripcionPerfil,
-    } = await request.json();
-
-    const elementosActualizar = {
-      nombre: nombreCompletoUsuario,
-      cedula,
-      correo_electronico: correoElectronicoDeUsuario,
-      fecha_nacimiento: fechaNacimiento,
-      clave: claveDesencriptada,
-      direccion_completa: direccionCompleta,
-      nacionalidad: nacional,
-      id_genero: genero,
-      facebook: facebook,
-      instagram: instagram,
-      x: x,
-      tiktok: tiktok,
-      sitio_web: sitioWeb,
-      descripcion_personal: descripcionPerfil,
-      numero_codigo_postal: numeroCodigoPostal,
-      nombre_parroquia: nombreParroquia,
-      nombre_municipio: nombreMunicipio,
-      nombre_ciudad: nombreCiudad,
-      nombre_estado: nombreEstado,
-      nombre_pais: nombrePais,
-    };
-
-    const cookieValue = request.cookies.get("cookieInformacion").value;
-    console.log(cookieValue);
-
-    const verificacionCookie = verify(cookieValue, "secret");
-    console.log(verificacionCookie);
-
+    const cookieValue = request.cookies.get("cookieInformacion")?.value;
     if (!cookieValue) {
-      throw new Error(
-        "La cookie 'cookieInformacion' no se encontró en la solicitud."
+      return NextResponse.json(
+        { error: "No autenticado: falta cookie de sesión." },
+        { status: 401 },
       );
     }
 
-    const consultaActualizacionPerfil = `SELECT id_persona FROM personas AS p WHERE id_persona = ?;`;
-    const actualizacionPerfil = await cmsConexion.query(
-      consultaActualizacionPerfil,
-      [verificacionCookie.idPersona]
-    );
+    let payload;
+    try {
+      payload = verify(cookieValue, JWT_SECRET);
+    } catch {
+      return NextResponse.json(
+        { error: "Sesión inválida o expirada." },
+        { status: 401 },
+      );
+    }
 
-    const idPersona = actualizacionPerfil[0].id_persona;
-    const actualizarYObtenerCookie = async (
-      cookieValue,
-      elementosActualizar,
-      idPersona,
-      cmsConexion
-    ) => {
-      // Verificar el token y obtener los datos del usuario
-      let decodedToken = verify(cookieValue, "secret");
-      console.log(decodedToken);
-      console.log(elementosActualizar);
+    const idToken = payload?.idPersona ?? payload?.id_persona ?? null;
+    if (!idToken) {
+      return NextResponse.json(
+        { error: "Token sin identificador de usuario." },
+        { status: 401 },
+      );
+    }
 
-      // Filtrar los elementos a actualizar que tengan un valor
-      const elementosActualizados = Object.keys(elementosActualizar)
-        .filter((campo) => elementosActualizar[campo])
-        .reduce((obj, campo) => {
-          // Actualizar decodedToken
-          if (campo === "nombre") {
-            decodedToken.nombreCompletoUsuario = elementosActualizar[campo];
-          } else if (campo === "fecha_nacimiento") {
-            decodedToken.fechaNacimiento = elementosActualizar[campo];
-          } else if (campo === "numero_codigo_postal") {
-            decodedToken.numeroCodigoPostal = elementosActualizar[campo];
-          } else if (campo === "nombre_parroquia") {
-            decodedToken.nombreParroquia = elementosActualizar[campo];
-          } else if (campo === "nombre_municipio") {
-            decodedToken.nombreMunicipio = elementosActualizar[campo];
-          } else if (campo === "nombre_ciudad") {
-            decodedToken.nombreCiudad = elementosActualizar[campo];
-          } else if (campo === "nombre_estado") {
-            decodedToken.nombreEstado = elementosActualizar[campo];
-          } else if (campo === "nombre_pais") {
-            decodedToken.nombrePais = elementosActualizar[campo];
-          } else if (campo === "direccion_completa") {
-            decodedToken.direccionCompleta = elementosActualizar[campo];
-          } else if (campo === "nacionalidad") {
-            decodedToken.nacional = elementosActualizar[campo];
-          } else if (campo === "id_genero") {
-            decodedToken.genero = elementosActualizar[campo];
-          } else if (campo === "correo_electronico") {
-            decodedToken.correoElectronicoDeUsuario =
-              elementosActualizar[campo];
-          } else if (campo === "clave") {
-            decodedToken.claveDesencriptada = elementosActualizar[campo];
-          } else if (campo === "descripcion_personal") {
-            decodedToken.descripcionPerfil = elementosActualizar[campo];
-          } else if (campo === "facebook") {
-            decodedToken.facebook = elementosActualizar[campo];
-          } else if (campo === "x") {
-            decodedToken.x = elementosActualizar[campo];
-          } else if (campo === "instagram") {
-            decodedToken.instagram = elementosActualizar[campo];
-          } else if (campo === "tiktok") {
-            decodedToken.tiktok = elementosActualizar[campo];
-          } else if (campo === "numero_codigo_postal") {
-            decodedToken.numeroCodigoPostal = elementosActualizar[campo];
-          } else if (campo === "nombre_parroquia") {
-            decodedToken.nombreParroquia = elementosActualizar[campo];
-          } else if (campo === "nombre_municipio") {
-            decodedToken.nombreMunicipio = elementosActualizar[campo];
-          } else if (campo === "id_genero") {
-            decodedToken.genero = elementosActualizar[campo];
-          }
+    const consultaUsuario = `
+      SELECT id_persona
+      FROM personas
+      WHERE id_persona = ?
+      LIMIT 1;
+    `;
+    const rawUsuario = await consultar(DB_CMS, consultaUsuario, [idToken]);
+    const filasUsuario = extraerFilas(rawUsuario);
 
-          decodedToken[campo] = elementosActualizar[campo];
-          obj[campo] = elementosActualizar[campo];
-          return obj;
-        }, {});
+    if (filasUsuario.length === 0) {
+      return NextResponse.json(
+        { error: "Usuario no encontrado." },
+        { status: 404 },
+      );
+    }
 
-      console.log(elementosActualizados);
+    const idPersona = filasUsuario[0].id_persona;
+    const body = await request.json();
+    const datos =
+      body?.datos && typeof body.datos === "object" ? body.datos : {};
 
-      // Actualizar los datos del usuario en la base de datos
-
-      // Imprimir los datos actualizados del usuario
-      console.log(decodedToken);
-
-      // Generar nuevo token con los valores actualizados
-      const nuevoToken = sign(decodedToken, "secret");
-      console.log(nuevoToken);
-
-      // Configurar la nueva cookie
-      const nuevaCookie = serialize("cookieInformacion", nuevoToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        maxAge: 60 * 60 * 24 * 30 * 100,
-        path: "/",
-      });
-
-      // Devolver el nuevo token y la nueva cookie
-      return { nuevoToken, nuevaCookie, elementosActualizados };
+    const candidatoActualizacion = {
+      nombreCompletoUsuario: datos.nombreCompletoUsuario,
+      cedula: datos.cedula,
+      correoElectronicoDeUsuario: datos.correoElectronicoDeUsuario,
+      fechaNacimiento: datos.fechaNacimiento,
+      claveDesencriptada: datos.claveDesencriptada,
+      direccionCompleta: body?.direccionCompleta ?? datos.direccionCompleta,
+      descripcionPerfil: body?.descripcionPerfil ?? datos.descripcionPerfil,
+      nacional: datos.nacional,
+      genero: datos.genero,
+      facebook: datos.facebook,
+      instagram: datos.instagram,
+      x: datos.x,
+      tiktok: datos.tiktok,
+      sitioWeb: datos.sitioWeb,
+      numeroCodigoPostal: datos.numeroCodigoPostal,
+      nombreParroquia: datos.nombreParroquia,
+      nombreMunicipio: datos.nombreMunicipio,
+      nombreCiudad: datos.nombreCiudad,
+      nombreEstado: datos.nombreEstado,
+      nombrePais: datos.nombrePais,
     };
 
-    const { nuevoToken, nuevaCookie, elementosActualizados } =
-      await actualizarYObtenerCookie(
-        cookieValue,
-        elementosActualizar,
-        idPersona,
-        cmsConexion
-      );
-    console.log(nuevoToken);
-    console.log(nuevaCookie);
+    // Columnas directas en tabla `personas` (ajusta si alguna columna tiene otro nombre en tu esquema)
+    const mapaColumnasPersona = {
+      cedula: "cedula",
+      correoElectronicoDeUsuario: "correo_electronico",
+      fechaNacimiento: "fecha_nacimiento",
+      facebook: "facebook",
+      instagram: "instagram",
+      x: "x",
+      tiktok: "tiktok",
+      sitioWeb: "sitio_web",
+    };
 
-    // Configurar la nueva cookie en la respuesta
-    const response = new NextResponse(JSON.stringify(elementosActualizados), {
-      headers: {
-        "Set-Cookie": nuevaCookie,
-      },
+    const setsSql = [];
+    const valoresSql = [];
+    const elementosActualizados = {};
+    const { iat: _iat, exp: _exp, ...tokenLimpio } = payload;
+    const nuevoPayload = { ...tokenLimpio, idPersona };
+
+    for (const [claveEntrada, valor] of Object.entries(
+      candidatoActualizacion,
+    )) {
+      if (!tieneValor(valor)) {
+        continue;
+      }
+
+      if (claveEntrada === "claveDesencriptada") {
+        const claveHasheada = await hash(String(valor), 10);
+        setsSql.push("clave = ?");
+        valoresSql.push(claveHasheada);
+        elementosActualizados.clave = true;
+        continue;
+      }
+
+      if (claveEntrada === "nombreCompletoUsuario") {
+        const nombreLimpio = String(valor).trim();
+        const partes = nombreLimpio.split(/\s+/);
+        setsSql.push("nombre = ?");
+        valoresSql.push(partes[0] || nombreLimpio);
+        if (partes.length > 1) {
+          setsSql.push("apellido = ?");
+          valoresSql.push(partes.slice(1).join(" "));
+        }
+        nuevoPayload.nombreCompletoUsuario = nombreLimpio;
+        nuevoPayload.nombreDeUsuario =
+          partes.length >= 2
+            ? `${partes[0]} ${partes[partes.length - 1]}`
+            : partes[0] || nombreLimpio;
+        elementosActualizados.nombreCompletoUsuario = nombreLimpio;
+        continue;
+      }
+
+      const columnaBd = mapaColumnasPersona[claveEntrada];
+      if (columnaBd) {
+        setsSql.push(`${columnaBd} = ?`);
+        valoresSql.push(valor);
+      }
+
+      nuevoPayload[claveEntrada] = valor;
+      elementosActualizados[claveEntrada] = valor;
+    }
+
+    if (setsSql.length > 0) {
+      const sqlUpdate = `
+        UPDATE personas
+        SET ${setsSql.join(", ")}
+        WHERE id_persona = ?;
+      `;
+      await consultar(DB_CMS, sqlUpdate, [...valoresSql, idPersona]);
+    }
+
+    const nuevoToken = sign(nuevoPayload, JWT_SECRET, {
+      expiresIn: THIRTY_DAYS_IN_SECONDS,
     });
+
+    const nuevaCookie = serialize("cookieInformacion", nuevoToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: THIRTY_DAYS_IN_SECONDS,
+      path: "/",
+    });
+
+    const response = NextResponse.json(
+      {
+        actualizado: true,
+        elementosActualizados,
+        sesionUsuario: nuevoPayload,
+      },
+      { status: 200 },
+    );
+
+    response.headers.set("Set-Cookie", nuevaCookie);
     return response;
   } catch (error) {
-    // Manejar errores
-    console.error("Error al modificar la cookie con JWT:", error);
-    return new NextResponse("Error interno del servidor", { status: 500 });
+    console.error("Error al actualizar perfil y cookie JWT:", error);
+    return NextResponse.json(
+      { error: "Error interno del servidor." },
+      { status: 500 },
+    );
   }
 };

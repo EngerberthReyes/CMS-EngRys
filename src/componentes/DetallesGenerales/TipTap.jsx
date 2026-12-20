@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -112,16 +115,24 @@ const MenuBar = ({ editor }) => {
   );
 };
 
-export const Tiptap = ({ setDescription }) => {
+export const Tiptap = ({ setDescription, resetKey = 0 }) => {
   const editor = useEditor({
     extensions: [StarterKit, Underline],
     content: ``,
+    immediatelyRender: false,
 
     onUpdate: ({ editor }) => {
       const html = editor.getHTML();
-      setDescription(html);
+      setDescription?.(html);
     },
   });
+
+  useEffect(() => {
+    if (resetKey > 0 && editor) {
+      editor.commands.clearContent(true);
+      setDescription?.("");
+    }
+  }, [resetKey, editor, setDescription]);
 
   return (
     <section className="textEditor">

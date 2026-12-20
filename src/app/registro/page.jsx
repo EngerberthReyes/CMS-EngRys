@@ -6,214 +6,157 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import { useRouter } from "next/navigation";
-import "../CSS/App.css";
+import "../CSS/aplicacion.css";
 import { Notificacion } from "@/componentes/notificaciones/notificaciones.jsx";
-import { hash, compare } from "bcryptjs";
-import Details from "@/componentes/tiptap/Details";
-import { Tiptap } from "@/componentes/tiptap/TipTap";
+import { hash } from "bcryptjs";
+import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 import Loading from "@/componentes/loading/loading.jsx";
 import stylesRegistro from "../CSS/styles-registro.module.css";
+
+const TITULOS_PASOS = {
+  1: "Datos personales básicos",
+  2: "Ubicación y dirección de residencia",
+  3: "Redes sociales y presencia web",
+  4: "Credenciales de acceso",
+};
+
+const MUNICIPIOS_RESPALDO_VE = {
+  "Distrito Capital": ["Libertador"],
+  Miranda: ["Sucre", "Baruta", "Chacao", "El Hatillo", "Plaza", "Zamora"],
+  Carabobo: [
+    "Valencia",
+    "Naguanagua",
+    "San Diego",
+    "Los Guayos",
+    "Puerto Cabello",
+  ],
+  Aragua: ["Girardot", "Santiago Mariño", "José Félix Ribas", "Sucre"],
+  Zulia: ["Maracaibo", "San Francisco", "Cabimas"],
+  Lara: ["Iribarren", "Palavecino"],
+  Anzoátegui: ["Simón Bolívar", "Diego Bautista Urbaneja", "Sotillo"],
+  Bolívar: ["Caroní", "Heres"],
+};
+
+const PARROQUIAS_RESPALDO_VE = {
+  Libertador: [
+    "El Recreo",
+    "Chacao",
+    "Sucre",
+    "Caricuao",
+    "Antímano",
+    "La Vega",
+  ],
+  Sucre: ["Petare", "Leoncio Martínez", "Caujarito", "Filas de Mariche"],
+  Baruta: ["Baruta", "El Cafetal", "Las Minas de Baruta"],
+  Chacao: ["Chacao"],
+  Valencia: [
+    "San José",
+    "Catedral",
+    "El Socorro",
+    "Rafael Urdaneta",
+    "Miguel Peña",
+  ],
+  Maracaibo: [
+    "Chiquinquirá",
+    "Juana de Ávila",
+    "Olegario Villalobos",
+    "Coquivacoa",
+  ],
+  Iribarren: ["Catedral", "Concepción", "Juan de Villegas", "Santa Rosa"],
+};
+
+const OjoAbierto = () => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+const OjoCerrado = () => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+    <line x1="1" y1="1" x2="23" y2="23" />
+  </svg>
+);
 
 const Registro = () => {
   const {
     register,
     handleSubmit,
     watch,
-    formState: { errors, isValid },
+    setValue,
+    trigger,
+    formState: { errors },
   } = useForm({
     mode: "onChange",
+    defaultValues: {
+      nacionalidad: "V",
+      sexo: "",
+      pais: "",
+      estado: "",
+      ciudad: "",
+      municipio: "",
+      parroquia: "",
+      codigo: "",
+    },
   });
 
   const [fechaActual, setFechaActual] = useState("");
   const [pasoFormulario, setPasoFormulario] = useState(1);
-  const [numeroFormulario, setNumeroFormulario] = useState(1);
-  const [temaActual, setTemaActual] = useState("oscuro");
   const [mostrarClave, setMostrarClave] = useState(false);
   const [mostrarSegundaClave, setMostrarSegundaClave] = useState(false);
   const [description, setDescription] = useState("");
   const [usuarioRegistrado, setUsuarioRegistrado] = useState(false);
   const [estatusActivo, setEstatusActivo] = useState(false);
+  const [mensajeErrorSubmit, setMensajeErrorSubmit] = useState("");
   const [imagenSitioWeb, setImagenSitioWeb] = useState(null);
-  const [aceptarSitioWeb, setAceptarSitioWeb] = useState(null);
   const [interruptorLoading, setInterruptorLoading] = useState(false);
+  const [enviandoRegistro, setEnviandoRegistro] = useState(false);
 
-  const enrutadorMaster = useRouter();
-
-  const manejarCambioDeTema = (event) => {
-    const modoOscuro = event.matches;
-
-    document.body.classList.toggle("modo-oscuro", modoOscuro);
-    setTemaActual(modoOscuro ? "oscuro" : "claro");
-  };
-
-  useEffect(() => {
-    const consultaModoOscuro = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    );
-    consultaModoOscuro.addEventListener("change", manejarCambioDeTema);
-
-    setTemaActual(consultaModoOscuro.matches ? "oscuro" : "claro");
-
-    return () => {
-      consultaModoOscuro.removeEventListener("change", manejarCambioDeTema);
-    };
-  }, []);
-
-  console.log(description);
-
-  const clave = watch("clave");
-  const cedula = watch("cedula");
-  const correo = watch("correo");
-
-  const sitioWeb = watch("sitio_web");
-
-  const screenShot = async (sitioWeb) => {
-    setInterruptorLoading(true);
-    setImagenSitioWeb(null);
-    if (!sitioWeb) {
-      setInterruptorLoading(false);
-      setAceptarSitioWeb(false);
-      return;
-    }
-    try {
-      const respuesta = await axios.get(
-        `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${sitioWeb}`
-      );
-
-      if (respuesta) {
-        const screenshotBase64 =
-          respuesta.data.lighthouseResult.audits["final-screenshot"].details
-            .data;
-        const base64Imagen = screenshotBase64.split(";base64,").pop();
-        const imagenBlob = await fetch(
-          `data:image/jpeg;base64,${base64Imagen}`
-        ).then((res) => res.blob());
-        const imagenURL = URL.createObjectURL(imagenBlob);
-
-        setImagenSitioWeb(imagenURL);
-        setAceptarSitioWeb(true);
-      }
-    } catch (error) {
-      console.error("Error fetching screenshot:", error);
-    } finally {
-      setInterruptorLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (sitioWeb && !errors.sitio_web) {
-      screenShot(sitioWeb);
-    } else if (sitioWeb === "" || sitioWeb === undefined) {
-      setInterruptorLoading(false);
-      setImagenSitioWeb(null);
-      return;
-    }
-  }, [sitioWeb, errors]);
-
-  console.log(interruptorLoading);
-
-  const confirmacionClave = watch("repetirClave");
   const [cedulas, setCedulas] = useState([]);
   const [mensajeCedula, setMensajeCedula] = useState("");
   const [estatusCedula, setEstatusCedula] = useState(false);
+
   const [correos, setCorreos] = useState([]);
   const [mensajeCorreo, setMensajeCorreo] = useState("");
   const [estatusCorreo, setEstatusCorreo] = useState(false);
 
-  const obtenerInformacionBaseDeDatos = async () => {
-    try {
-      const datosRepetidos = await axios.get("../API/personas");
-      const dataPersona = datosRepetidos.data.personas;
-      const cedulasObtenidas = dataPersona.map((itemCedula) => {
-        return itemCedula.cedula;
-      });
-      const correosObtenidos = dataPersona.map((itemCorreo) => {
-        return itemCorreo.correo_electronico;
-      });
-      setCorreos(correosObtenidos);
-      setCedulas(cedulasObtenidas);
-    } catch (error) {
-      console.error(
-        "Error al obtener las cédulas de la base de datos: ",
-        error
-      );
-      throw new Error("Error al obtener las cédulas de la base de datos.");
-    }
-  };
-
-  useEffect(() => {
-    obtenerInformacionBaseDeDatos();
-  }, []);
-
-  useEffect(() => {
-    console.log(cedula);
-    console.log("Cédulas obtenidas:", cedulas);
-    if (!cedulas.includes(cedula) && cedulas.length === 0) {
-      setEstatusCedula(false);
-    } else {
-      if (cedulas.includes(cedula)) {
-        setMensajeCedula("Esta Cédula Ya Esta Registrada");
-        setEstatusCedula(true);
-      } else {
-        setEstatusCedula(false);
-      }
-    }
-  }, [cedula]);
-
-  useEffect(() => {
-    console.log("correos obtenidos:", correos);
-    if (!correos.includes(correo) && correos.length === 0) {
-      setEstatusCorreo(false);
-    } else {
-      if (correos.includes(correo)) {
-        setMensajeCorreo("Este Correo Electrónico Ya Esta Registrado");
-        setEstatusCorreo(true);
-      } else {
-        setEstatusCorreo(false);
-      }
-    }
-  }, [correo]);
-
-  const mostrarPassword = (clave) => {
-    setMostrarClave(!mostrarClave);
-  };
-
-  const confirmarPassword = (confirmacionClave) => {
-    setMostrarSegundaClave(!mostrarSegundaClave);
-  };
-
-  const siguienteFormulario = async () => {
-    setNumeroFormulario(numeroFormulario + 1);
-    setPasoFormulario(pasoFormulario + 1);
-  };
-
-  const formularioPrevio = () => {
-    setNumeroFormulario(numeroFormulario - 1);
-    setPasoFormulario(pasoFormulario - 1);
-  };
-
-  useEffect(() => {
-    const fechaHoy = new Date().toISOString().split("T")[0];
-    setFechaActual(fechaHoy);
-  }, []);
   const [estado, setEstado] = useState([]);
   const [ciudad, setCiudad] = useState([]);
   const [municipio, setMunicipio] = useState([]);
   const [parroquia, setParroquia] = useState([]);
   const [paises, setPaises] = useState([]);
 
-  console.log(municipio);
-
-  const [cedulaIngresadaUsuario, setCedula] = useState();
-  console.log(cedulaIngresadaUsuario);
-  const [codigoPostal, setCodigoPostal] = useState([
+  const [codigoPostal] = useState([
     "1000 - Distrito Capital",
     "1070 - Miranda",
     "1160 - Vargas",
     "2001 - Carabobo",
     "2052 - Falcón",
     "2101 - Aragua",
-    "2201 - Coyedes",
+    "2201 - Cojedes",
     "2301 - Guárico",
     "3001 - Lara",
     "3101 - Trujillo",
@@ -231,129 +174,402 @@ const Registro = () => {
     "8001 - Bolívar",
   ]);
 
+  const enrutadorMaster = useRouter();
+
+  const clave = watch("clave");
+  const repetirClave = watch("repetirClave");
+  const cedula = watch("cedula");
+  const correo = watch("correo");
+  const sitioWeb = watch("sitio_web");
+  const nacionalidad = watch("nacionalidad");
   const pais = watch("pais");
+  const estadoSeleccionado = watch("estado");
+  const municipioSeleccionado = watch("municipio");
 
-  const mundoEntero = async () => {
-    try {
-      const mundo = await axios.get("../API/personas");
+  // ¿Está completo el paso actual? Controla los botones "Siguiente" y "Completar Registro"
+  const valores = watch();
+  const llenos = (...campos) =>
+    campos.every((c) => String(valores?.[c] ?? "").trim() !== "");
+  const sinErrores = (...campos) => campos.every((c) => !errors[c]);
+  const esVenezuelaSel =
+    String(valores?.pais || "").toLowerCase() === "venezuela";
 
-      const localidadesMundo = mundo.data.paises;
+  const pasoCompleto = (() => {
+    switch (pasoFormulario) {
+      case 1:
+        return (
+          llenos(
+            "nombres",
+            "apellido",
+            "nacionalidad",
+            "cedula",
+            "sexo",
+            "nacimiento",
+          ) &&
+          sinErrores(
+            "nombres",
+            "apellido",
+            "nacionalidad",
+            "cedula",
+            "sexo",
+            "nacimiento",
+          ) &&
+          !estatusCedula
+        );
+      case 2:
+        return (
+          llenos("pais", "estado", "ciudad") &&
+          (!esVenezuelaSel || llenos("municipio", "parroquia", "codigo")) &&
+          sinErrores(
+            "pais",
+            "estado",
+            "ciudad",
+            "municipio",
+            "parroquia",
+            "codigo",
+          )
+        );
+      case 3:
+        // Redes sociales opcionales: solo se exige que lo escrito sea válido
+        return sinErrores("facebook", "instagram", "x", "tiktok", "sitio_web");
+      case 4:
+        return (
+          llenos("correo", "clave", "repetirClave") &&
+          String(valores.clave).length >= 6 &&
+          valores.clave === valores.repetirClave &&
+          sinErrores("correo", "clave", "repetirClave") &&
+          !estatusCorreo &&
+          !enviandoRegistro
+        );
+      default:
+        return false;
+    }
+  })();
+  const estiloDeshabilitado = !pasoCompleto
+    ? { opacity: 0.5, cursor: "not-allowed" }
+    : undefined;
 
-      const venezuelaInformacion = mundo.data.venezuela;
+  useEffect(() => {
+    const fechaHoy = new Date().toISOString().split("T")[0];
+    setFechaActual(fechaHoy);
+  }, []);
 
-      console.log(localidadesMundo);
+  // Obtener cédulas, correos y la lista completa de países desde /API/personas
+  useEffect(() => {
+    const obtenerInformacionBaseDeDatos = async () => {
+      try {
+        const respuesta = await axios.get("/API/personas");
+        const dataPersona = Array.isArray(respuesta.data?.personas)
+          ? respuesta.data.personas
+          : [];
+        const listaPaises = Array.isArray(respuesta.data?.paises)
+          ? respuesta.data.paises
+          : [];
 
-      console.log(venezuelaInformacion);
-
-      const paises = localidadesMundo.map((localidades) => {
-        return localidades.paises;
-      });
-      if (pais) {
-        const paisesConArray = localidadesMundo.map((pais) => ({
-          ...pais,
-          estados: pais.estados.split(", "),
-          ciudades: pais.ciudades.split(", "),
-        }));
-
-        const localidadEncontrada = paisesConArray.find(
-          (localidad) => localidad.paises === pais
+        setCorreos(
+          dataPersona.map((item) => item.correo_electronico).filter(Boolean),
+        );
+        setCedulas(
+          dataPersona
+            .map((item) => (item.cedula ? String(item.cedula) : ""))
+            .filter(Boolean),
         );
 
-        setEstado(localidadEncontrada.estados);
-        setCiudad(localidadEncontrada.ciudades);
-
-        if (pais === "Venezuela") {
-          const venezuelaEnArray = venezuelaInformacion.map((itemPais) => {
-            const municipiosYParroquias = {
-              municipios: itemPais.municipios.split(", "),
-              parroquias: itemPais.parroquias.split(", "),
-            };
-            console.log(municipiosYParroquias);
-            return municipiosYParroquias;
-          });
-          console.log(venezuelaEnArray);
-
-          setMunicipio(venezuelaEnArray[0].municipios);
-          setParroquia(venezuelaEnArray[0].parroquias);
-          setInterruptorVenezuela(true);
-          console.log(venezuelaEnArray);
-        }
+        const nombresPaises = listaPaises
+          .map((item) => item.pais || item.nombre_pais || item.name)
+          .filter(Boolean);
+        setPaises(Array.from(new Set(nombresPaises)));
+      } catch (error) {
+        console.error("Error al obtener datos de la base de datos:", error);
       }
+    };
+    obtenerInformacionBaseDeDatos();
+  }, []);
 
-      setPaises(paises);
+  // Nacionalidad V → país fijo Venezuela. Nacionalidad E → el usuario elige entre todos los países.
+  useEffect(() => {
+    if (nacionalidad === "V") {
+      setValue("pais", "Venezuela", { shouldValidate: true });
+    } else {
+      setValue("pais", "");
+    }
+  }, [nacionalidad, setValue]);
+
+  const paisesDisponibles = nacionalidad === "V" ? ["Venezuela"] : paises;
+
+  // Helper: pide un nivel de ubicación a la API y devuelve un arreglo de nombres
+  const pedirUbicacion = async (params, clave) => {
+    try {
+      const respuesta = await axios.get("/API/personas", { params });
+      const filas = Array.isArray(respuesta.data?.[clave])
+        ? respuesta.data[clave]
+        : [];
+      return Array.from(new Set(filas.map((f) => f.nombre).filter(Boolean)));
     } catch (error) {
-      console.error(error);
+      console.error(`Error al obtener ${clave}:`, error);
+      return [];
     }
   };
 
+  // País → estados
   useEffect(() => {
-    mundoEntero();
-  }, [pais]);
+    let cancelado = false;
+    setValue("estado", "");
+    setValue("ciudad", "");
+    setValue("municipio", "");
+    setValue("parroquia", "");
+    setEstado([]);
+    setCiudad([]);
+    setMunicipio([]);
+    setParroquia([]);
+    if (!pais) return;
+
+    (async () => {
+      const lista = await pedirUbicacion(
+        { recurso: "estados", pais },
+        "estados",
+      );
+      if (!cancelado) setEstado(lista);
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [pais, setValue]);
+
+  // Estado → ciudades (y municipios si es Venezuela)
+  useEffect(() => {
+    let cancelado = false;
+    setValue("ciudad", "");
+    setValue("municipio", "");
+    setValue("parroquia", "");
+    setCiudad([]);
+    setMunicipio([]);
+    setParroquia([]);
+    if (!pais || !estadoSeleccionado) return;
+
+    (async () => {
+      const ciudades = await pedirUbicacion(
+        { recurso: "ciudades", pais, estado: estadoSeleccionado },
+        "ciudades",
+      );
+      if (!cancelado) setCiudad(ciudades);
+
+      if (String(pais).toLowerCase() === "venezuela") {
+        const municipios = await pedirUbicacion(
+          { recurso: "municipios", estado: estadoSeleccionado },
+          "municipios",
+        );
+        if (!cancelado) {
+          setMunicipio(
+            municipios.length > 0
+              ? municipios
+              : MUNICIPIOS_RESPALDO_VE[estadoSeleccionado] || [],
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [estadoSeleccionado, pais, setValue]);
+
+  // Municipio → parroquias (solo Venezuela)
+  useEffect(() => {
+    let cancelado = false;
+    setValue("parroquia", "");
+    setParroquia([]);
+    if (
+      !pais ||
+      String(pais).toLowerCase() !== "venezuela" ||
+      !estadoSeleccionado ||
+      !municipioSeleccionado
+    )
+      return;
+
+    (async () => {
+      const lista = await pedirUbicacion(
+        {
+          recurso: "parroquias",
+          estado: estadoSeleccionado,
+          municipio: municipioSeleccionado,
+        },
+        "parroquias",
+      );
+      if (!cancelado) {
+        setParroquia(
+          lista.length > 0
+            ? lista
+            : PARROQUIAS_RESPALDO_VE[municipioSeleccionado] || [],
+        );
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [municipioSeleccionado, estadoSeleccionado, pais, setValue]);
+
+  // Validar cédula duplicada
+  useEffect(() => {
+    if (cedula && cedulas.includes(String(cedula))) {
+      setMensajeCedula("Esta cédula ya está registrada");
+      setEstatusCedula(true);
+    } else {
+      setEstatusCedula(false);
+    }
+  }, [cedula, cedulas]);
+
+  // Validar correo duplicado
+  useEffect(() => {
+    if (correo && correos.includes(correo)) {
+      setMensajeCorreo("Este correo electrónico ya está registrado");
+      setEstatusCorreo(true);
+    } else {
+      setEstatusCorreo(false);
+    }
+  }, [correo, correos]);
+
+  // Captura de pantalla de sitio web
+  useEffect(() => {
+    const screenShot = async (url) => {
+      setInterruptorLoading(true);
+      setImagenSitioWeb(null);
+      try {
+        const respuesta = await axios.get(
+          `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(url)}`,
+        );
+        const screenshotBase64 =
+          respuesta?.data?.lighthouseResult?.audits?.["final-screenshot"]
+            ?.details?.data;
+
+        if (screenshotBase64) {
+          const base64Imagen = screenshotBase64.split(";base64,").pop();
+          const imagenBlob = await fetch(
+            `data:image/jpeg;base64,${base64Imagen}`,
+          ).then((res) => res.blob());
+          setImagenSitioWeb(URL.createObjectURL(imagenBlob));
+        }
+      } catch (error) {
+        console.error("Error obteniendo captura del sitio web:", error);
+      } finally {
+        setInterruptorLoading(false);
+      }
+    };
+
+    if (sitioWeb && !errors.sitio_web) {
+      const timer = setTimeout(() => screenShot(sitioWeb), 700);
+      return () => clearTimeout(timer);
+    } else {
+      setInterruptorLoading(false);
+      setImagenSitioWeb(null);
+    }
+  }, [sitioWeb, errors.sitio_web]);
+
+  const siguienteFormulario = async () => {
+    setMensajeErrorSubmit("");
+    if (!pasoCompleto) return;
+    let camposAValidar = [];
+
+    if (pasoFormulario === 1) {
+      camposAValidar = [
+        "nombres",
+        "apellido",
+        "nacionalidad",
+        "cedula",
+        "sexo",
+        "nacimiento",
+      ];
+      if (estatusCedula) return;
+    } else if (pasoFormulario === 2) {
+      camposAValidar = ["pais", "estado", "ciudad"];
+      if (String(pais).toLowerCase() === "venezuela") {
+        camposAValidar.push("municipio", "parroquia", "codigo");
+      }
+    } else if (pasoFormulario === 3) {
+      camposAValidar = ["facebook", "instagram", "x", "tiktok", "sitio_web"];
+    }
+
+    const valido = await trigger(camposAValidar);
+    if (valido) {
+      setPasoFormulario((prev) => Math.min(prev + 1, 4));
+    }
+  };
+
+  const formularioPrevio = () => {
+    setMensajeErrorSubmit("");
+    setPasoFormulario((prev) => Math.max(prev - 1, 1));
+  };
 
   const onSubmit = async (data) => {
-    const {
-      nombres,
-      apellido,
-      cedula,
-      sexo,
-      nacimiento,
-      nacionalidad,
-      pais,
-      estado,
-      ciudad,
-      municipio,
-      parroquia,
-      codigo,
-      facebook,
-      instagram,
-      x,
-      tiktok,
-      sitio_web,
-      correo,
-      clave,
-      repetirClave,
-    } = data;
+    setMensajeErrorSubmit("");
 
-    console.log(data);
+    // Enter en pasos anteriores avanza de paso en vez de enviar el formulario
+    if (pasoFormulario !== 4) {
+      siguienteFormulario();
+      return;
+    }
+    if (!pasoCompleto) return;
+
+    if (estatusCorreo) {
+      setMensajeErrorSubmit("Este correo electrónico ya está registrado.");
+      return;
+    }
+
+    if (data.clave !== data.repetirClave) {
+      setMensajeErrorSubmit("Las contraseñas no coinciden.");
+      return;
+    }
+
+    setEnviandoRegistro(true);
     try {
-      const claveHash = await hash(clave, 11);
-      console.log(claveHash);
-      const respuesta = await axios.post("../API/personas", {
-        nombres,
-        apellido,
-        cedula,
-        sexo,
-        nacionalidad,
-        nacimiento,
-        direccionDescripcion: description.replace(/<.*?>/g, ""),
-        pais,
-        estado,
-        ciudad,
-        municipio,
-        parroquia,
-        codigo,
-        facebook,
-        instagram,
-        x,
-        tiktok,
-        sitio_web,
-        correo,
+      const claveHash = await hash(data.clave, 11);
+      const respuesta = await axios.post("/API/personas", {
+        nombres: data.nombres,
+        apellido: data.apellido,
+        cedula: data.cedula,
+        sexo: data.sexo,
+        nacionalidad: data.nacionalidad,
+        nacimiento: data.nacimiento,
+        direccionDescripcion: description.replace(/<.*?>/g, "").trim(),
+        pais: data.pais,
+        estado: data.estado,
+        ciudad: data.ciudad,
+        municipio: data.municipio || "",
+        parroquia: data.parroquia || "",
+        codigo: data.codigo || "",
+        facebook: data.facebook || "",
+        instagram: data.instagram || "",
+        x: data.x || "",
+        tiktok: data.tiktok || "",
+        sitio_web: data.sitio_web || "",
+        correo: data.correo,
         claveHash,
-        repetirClave,
-        imagenSitioWeb,
+        repetirClave: data.repetirClave,
+        imagenSitioWeb: null,
       });
-      if (respuesta) {
+
+      if (respuesta.status === 200 || respuesta.status === 201) {
         setUsuarioRegistrado(true);
         setEstatusActivo(true);
         setTimeout(() => {
-          enrutadorMaster.push("../iniciar_sesion");
-        }, 5000);
+          enrutadorMaster.push("/iniciar_sesion");
+        }, 3000);
       }
-
-      console.log(respuesta);
     } catch (error) {
-      console.log(error);
+      console.error("Error al registrar usuario:", error);
+      const datosError = error?.response?.data;
+      const msg = [
+        datosError?.error ||
+          datosError?.mensaje ||
+          "Ocurrió un error al grabar los datos.",
+        datosError?.paso ? `(paso: ${datosError.paso})` : "",
+        datosError?.detalle ? `Detalle: ${datosError.detalle}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      setMensajeErrorSubmit(msg);
+      setEstatusActivo(false);
     } finally {
+      setEnviandoRegistro(false);
       setTimeout(() => {
         setUsuarioRegistrado(false);
       }, 4000);
@@ -361,770 +577,714 @@ const Registro = () => {
   };
 
   return (
-    <>
-      <head>
-        <title>Registrar Cuenta</title>
-        <link rel="icon" href="./IMG/IconoNoLineal.png" />
-      </head>
-      <body id={stylesRegistro.body}>
-        <section className={`${stylesRegistro.contenedor_general} w-50`}>
-          <Link className={stylesRegistro.enlace} href="/">
-            Página Principal
-          </Link>
+    <main className={stylesRegistro.contenedorBody}>
+      <nav className={stylesRegistro.barraSuperior}>
+        <Link className={stylesRegistro.enlace} href="/">
+          Página Principal
+        </Link>
+        <Link className={stylesRegistro.enlace} href="/iniciar_sesion">
+          Iniciar Sesión
+        </Link>
+      </nav>
+
+      {usuarioRegistrado && (
+        <Notificacion
+          mensaje="Usuario registrado con éxito. Redirigiendo a iniciar sesión..."
+          estatus={estatusActivo}
+        />
+      )}
+
+      {mensajeErrorSubmit && (
+        <div className={stylesRegistro.errorInput} role="alert">
+          {mensajeErrorSubmit}
+        </div>
+      )}
+
+      <form
+        className={stylesRegistro.contenedor_form}
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+      >
+        <header className={stylesRegistro.seccionTitulo}>
+          <h1 className={stylesRegistro.titulo_form}>Crear Cuenta</h1>
+          <span className={stylesRegistro.indicadorPaso}>
+            Paso {pasoFormulario} de 4
+          </span>
+        </header>
+
+        <p className={stylesRegistro.subtituloPaso}>
+          {TITULOS_PASOS[pasoFormulario]}
+        </p>
+
+        <section className={stylesRegistro.barraProgreso}>
+          <section
+            className={stylesRegistro.barraProgresoRelleno}
+            style={{ width: `${(pasoFormulario / 4) * 100}%` }}
+          />
         </section>
-        <form
-          className={stylesRegistro.contenedor_form}
-          onSubmit={handleSubmit(onSubmit)}
-        >
-          <section className={stylesRegistro.seccionTitulo}>
-            <h1 className={stylesRegistro.titulo_form}>Registrar Cuenta</h1>
-            <h1>0{numeroFormulario}</h1>
-          </section>
-          {pasoFormulario === 1 && (
-            <>
-              <label htmlFor="nombre" className={stylesRegistro.label}>
-                Nombres
-              </label>
-              <input
-                id="nombre"
-                className={`${stylesRegistro.input_texto} rounded-2`}
-                type="text"
-                {...register("nombres", {
-                  required: {
-                    value: true,
-                    message: "Introduzca su Nombre Completo",
-                  },
-                  pattern: {
-                    value: /^[a-zA-ZñÑ\s]+$/,
-                    message: "Solo se Permiten Letras",
-                  },
-                })}
-              />
-              {errors.nombres && (
-                <section className={stylesRegistro.seccionError}>
+
+        {/* PASO 1: DATOS PERSONALES */}
+        {pasoFormulario === 1 && (
+          <>
+            <section className={stylesRegistro.filaDoble}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="nombre" className={stylesRegistro.label}>
+                  Nombres
+                </label>
+                <input
+                  id="nombre"
+                  className={stylesRegistro.input_texto}
+                  type="text"
+                  placeholder="Ej. Juan Carlos"
+                  {...register("nombres", {
+                    required: "Introduzca su nombre completo",
+                    pattern: {
+                      value: /^[a-zA-ZñÑáéíóúÁÉÍÓÚ\s]+$/,
+                      message: "Solo se permiten letras",
+                    },
+                  })}
+                />
+                {errors.nombres && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.nombres.message}
                   </p>
-                </section>
-              )}
+                )}
+              </section>
 
-              <label htmlFor="apellido" className={stylesRegistro.label}>
-                Apellidos
-              </label>
-              <input
-                id="apellido"
-                className={`${stylesRegistro.input_texto} rounded-2`}
-                type="text"
-                {...register("apellido", {
-                  required: {
-                    value: true,
-                    message: "Introduzca Sus Apellidos",
-                  },
-                  pattern: {
-                    value: /^[a-zA-ZñÑ\s]+$/,
-                    message: "Solo se Permiten Letras",
-                  },
-                })}
-              />
-              {errors.apellido && (
-                <section className={stylesRegistro.seccionError}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="apellido" className={stylesRegistro.label}>
+                  Apellidos
+                </label>
+                <input
+                  id="apellido"
+                  className={stylesRegistro.input_texto}
+                  type="text"
+                  placeholder="Ej. Pérez Gómez"
+                  {...register("apellido", {
+                    required: "Introduzca sus apellidos",
+                    pattern: {
+                      value: /^[a-zA-ZñÑáéíóúÁÉÍÓÚ\s]+$/,
+                      message: "Solo se permiten letras",
+                    },
+                  })}
+                />
+                {errors.apellido && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.apellido.message}
                   </p>
-                </section>
-              )}
+                )}
+              </section>
+            </section>
 
+            <section className={stylesRegistro.grupoCampo}>
               <label htmlFor="cedula" className={stylesRegistro.label}>
-                Cédula
+                Documento de Identidad [Cédula]
               </label>
               <section className={stylesRegistro.seccionNacionalidad}>
                 <select
-                  className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad} rounded-2`}
+                  className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
                   id="nacionalidad"
                   {...register("nacionalidad", {
-                    required: "Seleccione Una Nacionalidad",
+                    required: "Seleccione una nacionalidad",
                   })}
                 >
-                  <option value="V">V</option>
-                  <option value="E">E</option>
+                  <option value="V">V [Venezolano]</option>
+                  <option value="E">E [Extranjero]</option>
                 </select>
                 <input
                   id="cedula"
-                  className={`${stylesRegistro.input_texto} rounded-2`}
+                  className={stylesRegistro.input_texto}
                   type="number"
+                  placeholder="Ej. 12345678"
                   {...register("cedula", {
-                    required: {
-                      value: true,
-                      message: "Introduzca Su Cédula",
-                    },
+                    required: "Introduzca su cédula",
                     pattern: {
-                      value: /^[0-9]+$/,
-                      message: "Solo se Permiten Numeros",
+                      value: /^[0-9]{5,9}$/,
+                      message: "La cédula debe tener entre 5 y 9 dígitos",
                     },
                   })}
                 />
               </section>
               {errors.cedula && (
-                <section className={stylesRegistro.seccionError}>
-                  <p className={stylesRegistro.errorInput}>
-                    {errors.cedula.message}
-                  </p>
-                </section>
+                <p className={stylesRegistro.errorInput}>
+                  {errors.cedula.message}
+                </p>
               )}
               {estatusCedula && (
-                <section className={stylesRegistro.seccionError}>
-                  <p className={stylesRegistro.errorInput}>{mensajeCedula}</p>
-                </section>
+                <p className={stylesRegistro.errorInput}>{mensajeCedula}</p>
               )}
-              <section className={stylesRegistro.contenedorInputRadios}>
+            </section>
+
+            <section className={stylesRegistro.filaDoble}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label className={stylesRegistro.label}>Sexo</label>
                 <section
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    width: "100%",
-                  }}
+                  className={stylesRegistro.contenedorInputRadiosInterno}
                 >
                   <label
-                    htmlFor="sexo"
-                    className={stylesRegistro.label}
-                    style={{ margin: "2% 0" }}
+                    htmlFor="masculino"
+                    className={stylesRegistro.labelRadio}
                   >
-                    Sexo
+                    <span>Masculino</span>
+                    <input
+                      id="masculino"
+                      type="radio"
+                      value="Masculino"
+                      {...register("sexo", {
+                        required: "Seleccione su sexo",
+                      })}
+                    />
                   </label>
-
-                  <section
-                    className={stylesRegistro.contenedorInputRadiosInterno}
-                  >
-                    <label
-                      htmlFor="masculino"
-                      className={`${stylesRegistro.label} ${stylesRegistro.labelRadio} rounded-2`}
-                    >
-                      <section className={stylesRegistro.seccionRadio}>
-                        Masculino
-                        <input
-                          id="masculino"
-                          type="radio"
-                          value="Masculino"
-                          {...register("sexo", {
-                            required: {
-                              value: true,
-                              message: "Introduzca su Sexo",
-                            },
-                          })}
-                        />
-                      </section>
-                    </label>
-                    <label
-                      htmlFor="femenino"
-                      className={`${stylesRegistro.label} ${stylesRegistro.labelRadio} rounded-2`}
-                    >
-                      <section className={stylesRegistro.seccionRadio}>
-                        Femenino
-                        <input
-                          id="femenino"
-                          type="radio"
-                          value="Femenino"
-                          {...register("sexo", {
-                            required: {
-                              value: true,
-                              message: "Introduzca su Sexo",
-                            },
-                          })}
-                        />
-                      </section>
-                    </label>
-                    {errors.sexo && (
-                      <section className={stylesRegistro.seccionError}>
-                        <p className={stylesRegistro.errorInput}>
-                          {errors.sexo.message}
-                        </p>
-                      </section>
-                    )}
-                  </section>
-                </section>
-                <section
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-end",
-                    justifyContent: "flex-end",
-                    width: "48%",
-                  }}
-                >
                   <label
-                    htmlFor="nacimiento"
-                    style={{ margin: "4% 0" }}
-                    className={`${stylesRegistro.label}`}
+                    htmlFor="femenino"
+                    className={stylesRegistro.labelRadio}
                   >
-                    Fecha de Nacimiento
+                    <span>Femenino</span>
+                    <input
+                      id="femenino"
+                      type="radio"
+                      value="Femenino"
+                      {...register("sexo", {
+                        required: "Seleccione su sexo",
+                      })}
+                    />
                   </label>
-                  <input
-                    id="nacimiento"
-                    className={`${stylesRegistro.input_texto} ${stylesRegistro.input_fecha} rounded-2`}
-                    type="date"
-                    max={fechaActual}
-                    {...register("nacimiento", {
-                      required: "Introduzca su Fecha de Nacimiento",
-                    })}
-                  />
                 </section>
-              </section>
-              <section className={stylesRegistro.contenedor_passoword_perdida}>
-                <Link
-                  className={stylesRegistro.link_password}
-                  href="../iniciar_sesion"
-                >
-                  ¿Ya tienes una cuenta?
-                </Link>
+                {errors.sexo && (
+                  <p className={stylesRegistro.errorInput}>
+                    {errors.sexo.message}
+                  </p>
+                )}
               </section>
 
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="nacimiento" className={stylesRegistro.label}>
+                  Fecha de Nacimiento
+                </label>
+                <input
+                  id="nacimiento"
+                  className={stylesRegistro.input_texto}
+                  type="date"
+                  max={fechaActual}
+                  {...register("nacimiento", {
+                    required: "Introduzca su fecha de nacimiento",
+                  })}
+                />
+                {errors.nacimiento && (
+                  <p className={stylesRegistro.errorInput}>
+                    {errors.nacimiento.message}
+                  </p>
+                )}
+              </section>
+            </section>
+
+            <section className={stylesRegistro.contenedor_passoword_perdida}>
+              <Link
+                className={stylesRegistro.link_password}
+                href="/iniciar_sesion"
+              >
+                ¿Ya tienes una cuenta?, Inicia sesión
+              </Link>
+            </section>
+
+            <section className={stylesRegistro.seccionBoton}>
               <button
-                className={`${stylesRegistro.boton} rounded-2`}
+                className={stylesRegistro.boton}
                 type="button"
-                disabled={!isValid || estatusCedula}
+                disabled={!pasoCompleto}
+                style={estiloDeshabilitado}
                 onClick={siguienteFormulario}
               >
-                Siguiente
+                Siguiente →
               </button>
-            </>
-          )}
-          {pasoFormulario === 2 && (
-            <>
+            </section>
+          </>
+        )}
+
+        {/* PASO 2: UBICACIÓN */}
+        {pasoFormulario === 2 && (
+          <>
+            <section className={stylesRegistro.grupoCampo}>
               <label htmlFor="pais" className={stylesRegistro.label}>
                 País
               </label>
               <select
                 id="pais"
-                className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad} ${stylesRegistro.seleccionPais} rounded-2 mb-2 mt-0`}
+                className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
                 {...register("pais", { required: "Seleccione un país" })}
               >
                 <option value="">Seleccione un País</option>
-                {paises.map((itemPais) => {
-                  return <option value={itemPais}>{itemPais}</option>;
-                })}
+                {paisesDisponibles.map((itemPais) => (
+                  <option key={itemPais} value={itemPais}>
+                    {itemPais}
+                  </option>
+                ))}
               </select>
               {errors.pais && (
-                <section className={stylesRegistro.seccionError}>
-                  <p className={stylesRegistro.errorInput}>
-                    {errors.pais.message}
-                  </p>
-                </section>
+                <p className={stylesRegistro.errorInput}>
+                  {errors.pais.message}
+                </p>
               )}
+            </section>
 
-              <section className={stylesRegistro.seccionInformacionPais}>
-                <section>
-                  <label
-                    htmlFor="estado"
-                    className={`${stylesRegistro.label} m-0`}
-                  >
-                    Estado
-                  </label>
-                  <select
-                    id="estado"
-                    className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad} ${stylesRegistro.seleccionPais} rounded-2 mb-2`}
-                    {...register("estado", {
-                      required: "Seleccione un estado",
-                    })}
-                  >
-                    <option value="">Seleccione un Estado</option>
-                    {estado.map((itemEstado) => {
-                      return <option value={itemEstado}>{itemEstado}</option>;
-                    })}
-                  </select>
-                  {errors.estado && (
-                    <p className={stylesRegistro.errorInput}>
-                      {errors.estado.message}
-                    </p>
-                  )}
-                </section>
-                <section>
-                  <label
-                    htmlFor="ciudad"
-                    className={`${stylesRegistro.label} m-0`}
-                  >
-                    Ciudad
-                  </label>
-                  <select
-                    id="ciudad"
-                    className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad} ${stylesRegistro.seleccionPais} rounded-2 mb-2`}
-                    {...register("ciudad", {
-                      required: "Seleccione una Ciudad",
-                    })}
-                  >
-                    <option value="">Seleccione una Ciudad</option>
-                    {ciudad.map((itemCiudad) => {
-                      return <option value={itemCiudad}>{itemCiudad}</option>;
-                    })}
-                  </select>
-                  {errors.ciudad && (
-                    <p className={stylesRegistro.errorInput}>
-                      {errors.ciudad.message}
-                    </p>
-                  )}
-                </section>
-                {pais === "Venezuela" && (
-                  <>
-                    <section>
-                      <label
-                        htmlFor="municipio"
-                        className={`${stylesRegistro.label} m-0`}
-                      >
-                        Municipio
-                      </label>
-                      <select
-                        id="municipio"
-                        className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad} ${stylesRegistro.seleccionPais} rounded-2 mb-2`}
-                        {...register("municipio", {
-                          required: "Seleccione un municipio",
-                        })}
-                      >
-                        <option value="">Seleccione un Municipio</option>
-                        {municipio.map((itemMunicipio) => {
-                          return (
-                            <option value={itemMunicipio}>
-                              {itemMunicipio}
-                            </option>
-                          );
-                        })}
-                      </select>
-                      {errors.municipio && (
-                        <p className={stylesRegistro.errorInput}>
-                          {errors.municipio.message}
-                        </p>
-                      )}
-                    </section>
-                    <section>
-                      <label
-                        htmlFor="parroquia"
-                        className={`${stylesRegistro.label} m-0`}
-                      >
-                        Parroquia
-                      </label>
-                      <select
-                        id="parroquia"
-                        className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad} ${stylesRegistro.seleccionPais} rounded-2 mb-2`}
-                        {...register("parroquia", {
-                          required: "Seleccione una parroquia",
-                        })}
-                      >
-                        <option value="">Seleccione una Parroquia</option>
-                        {parroquia.map((itemParroquia) => {
-                          return (
-                            <option value={itemParroquia}>
-                              {itemParroquia}
-                            </option>
-                          );
-                        })}
-                      </select>
-                      {errors.parroquia && (
-                        <p className={stylesRegistro.errorInput}>
-                          {errors.parroquia.message}
-                        </p>
-                      )}
-                    </section>
-                    <section>
-                      <label
-                        htmlFor="codigo"
-                        className={`${stylesRegistro.label} m-0`}
-                      >
-                        Código Postal
-                      </label>
-                      <select
-                        id="codigo"
-                        className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad} ${stylesRegistro.seleccionPais} rounded-2 mb-2`}
-                        {...register("codigo", {
-                          required: "Seleccione un código postal",
-                        })}
-                      >
-                        <option value="">Seleccione un Código Postal</option>
-                        {codigoPostal.map((itemPostal) => {
-                          return (
-                            <option value={itemPostal}>{itemPostal}</option>
-                          );
-                        })}
-                      </select>
-                      {errors.codigo && (
-                        <p className={stylesRegistro.errorInput}>
-                          {errors.codigo.message}
-                        </p>
-                      )}
-                    </section>
-                  </>
+            <section className={stylesRegistro.seccionInformacionPais}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="estado" className={stylesRegistro.label}>
+                  Estado
+                </label>
+                <select
+                  id="estado"
+                  className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                  {...register("estado", { required: "Seleccione un estado" })}
+                >
+                  <option value="">Seleccione un Estado</option>
+                  {estado.map((itemEstado) => (
+                    <option key={itemEstado} value={itemEstado}>
+                      {itemEstado}
+                    </option>
+                  ))}
+                </select>
+                {errors.estado && (
+                  <p className={stylesRegistro.errorInput}>
+                    {errors.estado.message}
+                  </p>
                 )}
               </section>
-              <label
-                htmlFor="direccion"
-                className={stylesRegistro.label}
-                style={{ margin: "0 0 0 8%" }}
-              >
-                Dirección Completa [Campo Opcional]
+
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="ciudad" className={stylesRegistro.label}>
+                  Ciudad
+                </label>
+                <select
+                  id="ciudad"
+                  className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                  {...register("ciudad", { required: "Seleccione una ciudad" })}
+                >
+                  <option value="">Seleccione una Ciudad</option>
+                  {ciudad.map((itemCiudad) => (
+                    <option key={itemCiudad} value={itemCiudad}>
+                      {itemCiudad}
+                    </option>
+                  ))}
+                </select>
+                {errors.ciudad && (
+                  <p className={stylesRegistro.errorInput}>
+                    {errors.ciudad.message}
+                  </p>
+                )}
+              </section>
+
+              {String(pais).toLowerCase() === "venezuela" && (
+                <>
+                  <section className={stylesRegistro.grupoCampo}>
+                    <label htmlFor="municipio" className={stylesRegistro.label}>
+                      Municipio
+                    </label>
+                    <select
+                      id="municipio"
+                      className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                      {...register("municipio", {
+                        required: "Seleccione un municipio",
+                      })}
+                    >
+                      <option value="">Seleccione un Municipio</option>
+                      {municipio.map((itemMunicipio) => (
+                        <option key={itemMunicipio} value={itemMunicipio}>
+                          {itemMunicipio}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.municipio && (
+                      <p className={stylesRegistro.errorInput}>
+                        {errors.municipio.message}
+                      </p>
+                    )}
+                  </section>
+
+                  <section className={stylesRegistro.grupoCampo}>
+                    <label htmlFor="parroquia" className={stylesRegistro.label}>
+                      Parroquia
+                    </label>
+                    <select
+                      id="parroquia"
+                      className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                      {...register("parroquia", {
+                        required: "Seleccione una parroquia",
+                      })}
+                    >
+                      <option value="">Seleccione una Parroquia</option>
+                      {parroquia.map((itemParroquia) => (
+                        <option key={itemParroquia} value={itemParroquia}>
+                          {itemParroquia}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.parroquia && (
+                      <p className={stylesRegistro.errorInput}>
+                        {errors.parroquia.message}
+                      </p>
+                    )}
+                  </section>
+
+                  <section className={stylesRegistro.grupoCampo}>
+                    <label htmlFor="codigo" className={stylesRegistro.label}>
+                      Código Postal
+                    </label>
+                    <select
+                      id="codigo"
+                      className={`${stylesRegistro.input_texto} ${stylesRegistro.seleccionNacionalidad}`}
+                      {...register("codigo", {
+                        required: "Seleccione un código postal",
+                      })}
+                    >
+                      <option value="">Seleccione un Código Postal</option>
+                      {codigoPostal.map((itemPostal) => (
+                        <option key={itemPostal} value={itemPostal}>
+                          {itemPostal}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.codigo && (
+                      <p className={stylesRegistro.errorInput}>
+                        {errors.codigo.message}
+                      </p>
+                    )}
+                  </section>
+                </>
+              )}
+            </section>
+
+            <section className={stylesRegistro.grupoCampo}>
+              <label className={stylesRegistro.label}>
+                Dirección Completa
+                <span className={stylesRegistro.opcionalTag}>(Opcional)</span>
               </label>
-              <section className="App">
+              <section className={stylesRegistro.contenedorEditor}>
                 <Tiptap setDescription={setDescription} />
               </section>
-              <section className={stylesRegistro.contenedor_passoword_perdida}>
-                <Link
-                  className={stylesRegistro.link_password}
-                  href="../iniciar_sesion"
-                >
-                  ¿Ya tienes una cuenta?
-                </Link>
-              </section>
-              <section className={stylesRegistro.seccionBoton}>
-                <button
-                  type="button"
-                  className={`${stylesRegistro.boton} rounded-2`}
-                  onClick={formularioPrevio}
-                >
-                  Atrás
-                </button>
-                <button
-                  className={`${stylesRegistro.boton} rounded-2`}
-                  type="button"
-                  disabled={!isValid}
-                  onClick={siguienteFormulario}
-                >
-                  Siguiente
-                </button>
-              </section>
-            </>
-          )}
-          {pasoFormulario === 3 && (
-            <>
-              <label htmlFor="facebook" className={stylesRegistro.label}>
-                ¿Tienes Facebook? Introduzca la URL hacia su Perfil de Facebook
-                [Campo Opcional]
-              </label>
-              <input
-                id="facebook"
-                className={`${stylesRegistro.input_texto} rounded-2 mb-2`}
-                type="text"
-                {...register("facebook", {
-                  pattern: {
-                    value:
-                      /^https:\/\/(www\.)?facebook\.com\/[a-zA-Z0-9._\-?&=]+/,
-                    message: "Introduzca una URL válida de Facebook",
-                  },
-                })}
-              />
-              {errors.facebook && (
-                <section className={stylesRegistro.seccionError}>
+            </section>
+
+            <section className={stylesRegistro.seccionBoton}>
+              <button
+                type="button"
+                className={stylesRegistro.botonSecundario}
+                onClick={formularioPrevio}
+              >
+                ← Atrás
+              </button>
+              <button
+                className={stylesRegistro.boton}
+                type="button"
+                disabled={!pasoCompleto}
+                style={estiloDeshabilitado}
+                onClick={siguienteFormulario}
+              >
+                Siguiente →
+              </button>
+            </section>
+          </>
+        )}
+
+        {/* PASO 3: REDES SOCIALES */}
+        {pasoFormulario === 3 && (
+          <>
+            <section className={stylesRegistro.filaDoble}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="facebook" className={stylesRegistro.label}>
+                  Facebook
+                  <span className={stylesRegistro.opcionalTag}>(Opcional)</span>
+                </label>
+                <input
+                  id="facebook"
+                  className={stylesRegistro.input_texto}
+                  type="url"
+                  placeholder="https://facebook.com/usuario"
+                  {...register("facebook", {
+                    pattern: {
+                      value:
+                        /^https:\/\/(www\.)?facebook\.com\/[a-zA-Z0-9._\-?&=]+/,
+                      message: "URL de Facebook inválida",
+                    },
+                  })}
+                />
+                {errors.facebook && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.facebook.message}
                   </p>
-                </section>
-              )}
+                )}
+              </section>
 
-              <label htmlFor="instagram" className={stylesRegistro.label}>
-                ¿Tienes Instagram? Introduzca la URL hacia su Perfil de
-                Instagram [Campo Opcional]
-              </label>
-              <input
-                id="instagram"
-                className={`${stylesRegistro.input_texto} rounded-2 mb-2`}
-                type="text"
-                {...register("instagram", {
-                  pattern: {
-                    value:
-                      /^https:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9._\-?&=]+/,
-                    message: "Introduzca una URL válida de Instagram",
-                  },
-                })}
-              />
-              {errors.instagram && (
-                <section className={stylesRegistro.seccionError}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="instagram" className={stylesRegistro.label}>
+                  Instagram
+                  <span className={stylesRegistro.opcionalTag}>(Opcional)</span>
+                </label>
+                <input
+                  id="instagram"
+                  className={stylesRegistro.input_texto}
+                  type="url"
+                  placeholder="https://instagram.com/usuario"
+                  {...register("instagram", {
+                    pattern: {
+                      value:
+                        /^https:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9._\-?&=]+/,
+                      message: "URL de Instagram inválida",
+                    },
+                  })}
+                />
+                {errors.instagram && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.instagram.message}
                   </p>
-                </section>
-              )}
+                )}
+              </section>
+            </section>
 
-              <label htmlFor="x" className={stylesRegistro.labelClave}>
-                ¿Tienes X (Twitter)? Introduzca la URL hacia su Perfil de X
-                [Campo Opcional]
-              </label>
-              <input
-                id="x"
-                className={`${stylesRegistro.input_texto} rounded-2 mb-2`}
-                type="text"
-                {...register("x", {
-                  pattern: {
-                    value:
-                      /^https:\/\/(www\.)?(x\.com|twitter\.com)\/[a-zA-Z0-9._\-?&=]+/,
-                    message: "Introduzca una URL válida de X (Twitter)",
-                  },
-                })}
-              />
-              {errors.x && (
-                <section className={stylesRegistro.seccionError}>
+            <section className={stylesRegistro.filaDoble}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="x" className={stylesRegistro.label}>
+                  X (Twitter)
+                  <span className={stylesRegistro.opcionalTag}>(Opcional)</span>
+                </label>
+                <input
+                  id="x"
+                  className={stylesRegistro.input_texto}
+                  type="url"
+                  placeholder="https://x.com/usuario"
+                  {...register("x", {
+                    pattern: {
+                      value:
+                        /^https:\/\/(www\.)?(x\.com|twitter\.com)\/[a-zA-Z0-9._\-?&=]+/,
+                      message: "URL de X inválida",
+                    },
+                  })}
+                />
+                {errors.x && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.x.message}
                   </p>
-                </section>
-              )}
+                )}
+              </section>
 
-              <label htmlFor="tiktok" className={stylesRegistro.labelClave}>
-                ¿Tienes Tiktok? Introduzca la URL hacia su Perfil de Tiktok
-                [Campo Opcional]
-              </label>
-              <input
-                id="tiktok"
-                className={`${stylesRegistro.input_texto} ${stylesRegistro.input_ultimo} rounded-2 mb-2`}
-                type="text"
-                {...register("tiktok", {
-                  pattern: {
-                    value:
-                      /^https:\/\/(www\.)?tiktok\.com\/@[a-zA-Z0-9._\-?&=]+/,
-                    message: "Introduzca una URL válida de Tiktok",
-                  },
-                })}
-              />
-              {errors.tiktok && (
-                <section className={stylesRegistro.seccionError}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="tiktok" className={stylesRegistro.label}>
+                  TikTok
+                  <span className={stylesRegistro.opcionalTag}>(Opcional)</span>
+                </label>
+                <input
+                  id="tiktok"
+                  className={stylesRegistro.input_texto}
+                  type="url"
+                  placeholder="https://tiktok.com/@usuario"
+                  {...register("tiktok", {
+                    pattern: {
+                      value:
+                        /^https:\/\/(www\.)?tiktok\.com\/@[a-zA-Z0-9._\-?&=]+/,
+                      message: "URL de TikTok inválida",
+                    },
+                  })}
+                />
+                {errors.tiktok && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.tiktok.message}
                   </p>
-                </section>
-              )}
+                )}
+              </section>
+            </section>
+
+            <section className={stylesRegistro.grupoCampo}>
               <label htmlFor="sitio_web" className={stylesRegistro.label}>
-                ¿Tienes Un Sitio Web? Introduzca la URL hacia su Sitio Web
-                [Campo Opcional]
+                Sitio Web Personal o Portafolio
+                <span className={stylesRegistro.opcionalTag}>(Opcional)</span>
               </label>
               <input
                 id="sitio_web"
-                className={`${stylesRegistro.input_texto} rounded-2 mb-2`}
-                type="text"
+                className={stylesRegistro.input_texto}
+                type="url"
+                placeholder="https://tusitio.com"
                 {...register("sitio_web", {
                   pattern: {
-                    value:
-                      /^https:\/\/([a-z0-9.-]+\.[a-z]{2,6}\b)(:[0-9]+)?\/?.*$/,
-                    message: "Introduzca una URL Veridica y Segura",
+                    value: /^https?:\/\/.+/,
+                    message: "URL inválida",
                   },
                 })}
               />
               {errors.sitio_web && (
-                <section className={stylesRegistro.seccionError}>
-                  <p className={stylesRegistro.errorInput}>
-                    {errors.sitio_web.message}
-                  </p>
-                </section>
+                <p className={stylesRegistro.errorInput}>
+                  {errors.sitio_web.message}
+                </p>
               )}
-              {!errors.sitio_web && interruptorLoading && <Loading />}
-              {imagenSitioWeb && !interruptorLoading && (
-                <section style={{ width: "85%" }}>
-                  <h1 className={stylesRegistro.titulo_form}>
-                    Screenshot de Su Sitio Web
-                  </h1>
+
+              {interruptorLoading && <Loading />}
+              {imagenSitioWeb && (
+                <section className={stylesRegistro.previewSitioWeb}>
                   <Image
-                    style={{ aspectRatio: "16/9", borderRadius: "10px" }}
                     src={imagenSitioWeb}
-                    alt={"Imagen Sitio Web"}
-                    width={1000}
-                    height={1000}
+                    alt="Vista previa del sitio web"
+                    className={stylesRegistro.imagenPreview}
+                    width={400}
+                    height={250}
                   />
                 </section>
               )}
-              <section
-                className={`${stylesRegistro.contenedor_passoword_perdida} rounded-2 mt-0`}
+            </section>
+
+            <section className={stylesRegistro.seccionBoton}>
+              <button
+                type="button"
+                className={stylesRegistro.botonSecundario}
+                onClick={formularioPrevio}
               >
-                <Link
-                  className={stylesRegistro.link_password}
-                  href="../iniciar_sesion"
-                >
-                  ¿Ya tienes una cuenta?
-                </Link>
-              </section>
-              <section className={stylesRegistro.seccionBoton}>
-                <button
-                  type="button"
-                  className={`${stylesRegistro.boton} rounded-2`}
-                  onClick={formularioPrevio}
-                >
-                  Atrás
-                </button>
-                <button
-                  className={`${stylesRegistro.boton} rounded-2`}
-                  type="button"
-                  disabled={!isValid}
-                  onClick={siguienteFormulario}
-                >
-                  Siguiente
-                </button>
-              </section>
-            </>
-          )}
-          {pasoFormulario === 4 && (
-            <>
+                ← Atrás
+              </button>
+              <button
+                className={stylesRegistro.boton}
+                type="button"
+                disabled={!pasoCompleto}
+                style={estiloDeshabilitado}
+                onClick={siguienteFormulario}
+              >
+                Siguiente →
+              </button>
+            </section>
+          </>
+        )}
+
+        {/* PASO 4: CREDENCIALES DE ACCESO */}
+        {pasoFormulario === 4 && (
+          <>
+            <section className={stylesRegistro.grupoCampo}>
               <label htmlFor="correo" className={stylesRegistro.label}>
                 Correo Electrónico
               </label>
               <input
                 id="correo"
-                className={`${stylesRegistro.input_texto} rounded-2`}
+                className={stylesRegistro.input_texto}
                 type="email"
+                placeholder="correo@ejemplo.com"
                 {...register("correo", {
-                  required: "Introduzca su Correo Electrónico",
+                  required: "Introduzca su correo electrónico",
                   pattern: {
-                    value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-                    message: "Formato de Correo Electrónico Inválido",
+                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                    message: "Correo electrónico inválido",
                   },
                 })}
               />
               {errors.correo && (
-                <section className={stylesRegistro.seccionError}>
-                  <p className={stylesRegistro.errorInput}>
-                    {errors.correo.message}
-                  </p>
-                </section>
+                <p className={stylesRegistro.errorInput}>
+                  {errors.correo.message}
+                </p>
               )}
               {estatusCorreo && (
-                <section className={stylesRegistro.seccionError}>
-                  <p className={stylesRegistro.errorInput}>{mensajeCorreo}</p>
-                </section>
+                <p className={stylesRegistro.errorInput}>{mensajeCorreo}</p>
               )}
+            </section>
 
-              <label htmlFor="clave" className={stylesRegistro.labelClave}>
-                Contraseña
-              </label>
-              <section className={stylesRegistro.contenedor_input_password}>
-                <input
-                  id="clave"
-                  className={`${stylesRegistro.input_texto} rounded-2`}
-                  type={mostrarClave ? "text" : "password"}
-                  {...register("clave", {
-                    required: "Introduzca una Contraseña",
-                    minLength: {
-                      value: 8,
-                      message: "La Contraseña debe tener al menos 8 caracteres",
-                    },
-                  })}
-                />
-                {mostrarClave ? (
-                  <Image
-                    className={stylesRegistro.icono_password}
-                    onClick={() => mostrarPassword(clave)}
-                    width={20}
-                    height={20}
-                    src={
-                      temaActual === "oscuro"
-                        ? `/BlancoAbierto.svg`
-                        : `/OjoNegroAbierto.svg`
-                    }
-                    alt="Ocultar Contraseña"
+            <section className={stylesRegistro.filaDoble}>
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="clave" className={stylesRegistro.label}>
+                  Contraseña
+                </label>
+                <section className={stylesRegistro.contenedor_input_password}>
+                  <input
+                    id="clave"
+                    className={`${stylesRegistro.input_texto} ${stylesRegistro.inputPassword}`}
+                    type={mostrarClave ? "text" : "password"}
+                    placeholder="Mínimo 6 caracteres"
+                    {...register("clave", {
+                      required: "Introduzca una contraseña",
+                      minLength: {
+                        value: 6,
+                        message: "Mínimo 6 caracteres",
+                      },
+                    })}
                   />
-                ) : (
-                  <Image
-                    className={stylesRegistro.icono_password}
-                    onClick={() => mostrarPassword(clave)}
-                    width={20}
-                    height={20}
-                    src={
-                      temaActual === "oscuro"
-                        ? `/BlancoAbiertoOblicua.svg`
-                        : `/OjoNegroAbiertoOblicuo.svg`
+                  <button
+                    type="button"
+                    className={stylesRegistro.botonToggleClave}
+                    style={{ color: "#f4f4f6" }}
+                    onClick={() => setMostrarClave((prev) => !prev)}
+                    aria-label={
+                      mostrarClave ? "Ocultar contraseña" : "Mostrar contraseña"
                     }
-                    alt="Mostrar Contraseña"
-                  />
-                )}
-              </section>
-              {errors.clave && (
-                <section className={stylesRegistro.seccionError}>
+                    title={
+                      mostrarClave ? "Ocultar contraseña" : "Mostrar contraseña"
+                    }
+                  >
+                    {mostrarClave ? <OjoAbierto /> : <OjoCerrado />}
+                  </button>
+                </section>
+                {errors.clave && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.clave.message}
                   </p>
-                </section>
-              )}
-
-              <label
-                htmlFor="repetirClave"
-                className={stylesRegistro.labelClave}
-              >
-                Repetir Contraseña
-              </label>
-              <section className={stylesRegistro.contenedor_input_password}>
-                <input
-                  id="repetirClave"
-                  className={`${stylesRegistro.input_texto} ${stylesRegistro.input_ultimo} rounded-2`}
-                  type={mostrarSegundaClave ? "text" : "password"}
-                  {...register("repetirClave", {
-                    required: "Repita la Contraseña",
-                    validate: (value) =>
-                      value === clave || "Las Contraseñas no coinciden",
-                  })}
-                />
-                {mostrarSegundaClave ? (
-                  <Image
-                    className={`${stylesRegistro.icono_password} ${stylesRegistro.icono_ultimo}`}
-                    onClick={() => confirmarPassword(confirmacionClave)}
-                    width={20}
-                    height={20}
-                    src={
-                      temaActual === "oscuro"
-                        ? `/BlancoAbierto.svg`
-                        : `/OjoNegroAbierto.svg`
-                    }
-                    alt="Ocultar Contraseña"
-                  />
-                ) : (
-                  <Image
-                    className={`${stylesRegistro.icono_password} ${stylesRegistro.icono_ultimo}`}
-                    onClick={() => confirmarPassword(confirmacionClave)}
-                    width={20}
-                    height={20}
-                    src={
-                      temaActual === "oscuro"
-                        ? `/BlancoAbiertoOblicua.svg`
-                        : `/OjoNegroAbiertoOblicuo.svg`
-                    }
-                    alt="Mostrar Contraseña"
-                  />
                 )}
               </section>
-              {errors.repetirClave && (
-                <section
-                  className={`${stylesRegistro.seccionError} ${stylesRegistro.seccionError_ultimo}`}
-                >
+
+              <section className={stylesRegistro.grupoCampo}>
+                <label htmlFor="repetirClave" className={stylesRegistro.label}>
+                  Repetir Contraseña
+                </label>
+                <section className={stylesRegistro.contenedor_input_password}>
+                  <input
+                    id="repetirClave"
+                    className={`${stylesRegistro.input_texto} ${stylesRegistro.inputPassword}`}
+                    type={mostrarSegundaClave ? "text" : "password"}
+                    placeholder="Repita su contraseña"
+                    {...register("repetirClave", {
+                      required: "Repita su contraseña",
+                      validate: (valor) =>
+                        valor === clave || "Las contraseñas no coinciden",
+                    })}
+                  />
+                  <button
+                    type="button"
+                    className={stylesRegistro.botonToggleClave}
+                    style={{ color: "#f4f4f6" }}
+                    onClick={() => setMostrarSegundaClave((prev) => !prev)}
+                    aria-label={
+                      mostrarSegundaClave
+                        ? "Ocultar contraseña"
+                        : "Mostrar contraseña"
+                    }
+                    title={
+                      mostrarSegundaClave
+                        ? "Ocultar contraseña"
+                        : "Mostrar contraseña"
+                    }
+                  >
+                    {mostrarSegundaClave ? <OjoAbierto /> : <OjoCerrado />}
+                  </button>
+                </section>
+                {errors.repetirClave && (
                   <p className={stylesRegistro.errorInput}>
                     {errors.repetirClave.message}
                   </p>
-                </section>
-              )}
+                )}
+              </section>
+            </section>
 
-              <section className={stylesRegistro.contenedor_passoword_perdida}>
-                <Link
-                  className={stylesRegistro.link_password}
-                  href="../iniciar_sesion"
-                >
-                  ¿Ya tienes una cuenta?
-                </Link>
-              </section>
-              <section className={stylesRegistro.seccionBoton}>
-                <button
-                  type="button"
-                  className={`${stylesRegistro.boton} rounded-2`}
-                  onClick={formularioPrevio}
-                >
-                  Atrás
-                </button>
-                <button
-                  className={`${stylesRegistro.boton} rounded-2`}
-                  disabled={!isValid || estatusCorreo}
-                  type="submit"
-                >
-                  Registrarse
-                </button>
-              </section>
-            </>
-          )}
-        </form>
-        {usuarioRegistrado && (
-          <Notificacion
-            usuarioRegistrado={usuarioRegistrado}
-            estatusActivo={estatusActivo}
-          />
+            <section className={stylesRegistro.seccionBoton}>
+              <button
+                type="button"
+                className={stylesRegistro.botonSecundario}
+                onClick={formularioPrevio}
+              >
+                ← Atrás
+              </button>
+              <button
+                className={stylesRegistro.boton}
+                type="submit"
+                disabled={!pasoCompleto || enviandoRegistro || estatusCorreo}
+                style={estiloDeshabilitado}
+              >
+                {enviandoRegistro ? "Registrando..." : "Completar Registro"}
+              </button>
+            </section>
+          </>
         )}
-      </body>
-    </>
+      </form>
+    </main>
   );
 };
 

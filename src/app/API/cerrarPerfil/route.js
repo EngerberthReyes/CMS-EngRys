@@ -1,38 +1,35 @@
-import { verify } from "jsonwebtoken";
 import { serialize } from "cookie";
 import { NextResponse } from "next/server";
 
-export const GET = (request) => {
+export const GET = async (request) => {
   try {
-    const cookieValue = request.cookies.get("cookieInformacion").value;
+    const cookieValue = request.cookies.get("cookieInformacion")?.value;
 
-    console.log(cookieValue);
-
-    if (!cookieValue) {
-      throw new Error("No se encontró la cookie");
-    }
-
-    const serialized = serialize("cookieInformacion", null, {
+    const serialized = serialize("cookieInformacion", "", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
       maxAge: 0,
+      expires: new Date(0),
       path: "/",
     });
 
-    const response = new NextResponse(
-      JSON.stringify({ Ok: "Cookie Eliminada" }),
+    const response = NextResponse.json(
       {
-        headers: new Headers({
-          "Set-Cookie": serialized,
-          "Content-Type": "application/json",
-        }),
-      }
+        ok: true,
+        mensaje: "Cookie eliminada",
+        teniaCookie: Boolean(cookieValue),
+      },
+      { status: 200 },
     );
 
-    // Devolver la respuesta
+    response.headers.set("Set-Cookie", serialized);
     return response;
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: error.message }, { status: 401 });
+    console.error("Error al eliminar la cookie de sesión:", error);
+    return NextResponse.json(
+      { error: "Error interno del servidor al cerrar sesión." },
+      { status: 500 },
+    );
   }
 };

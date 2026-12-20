@@ -1,0 +1,264 @@
+.App {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+  color: inherit;
+}
+
+p,
+ul,
+ol,
+li {
+  margin: 0;
+}
+
+.textEditor {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  background-color: #ffffff;
+  color: #141418;
+  border: 1px solid rgba(20, 20, 24, 0.16);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.textEditor:focus-within {
+  border-color: #ff7a45;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.12),
+    0 0 0 3px rgba(255, 122, 69, 0.22);
+}
+
+.menuBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  background-color: rgba(20, 20, 24, 0.04);
+  border-bottom: 1px solid rgba(20, 20, 24, 0.1);
+}
+
+.menuBar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.menuBar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 2rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid rgba(20, 20, 24, 0.16);
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.8);
+  color: #141418;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+.menuBar button:hover:not(:disabled) {
+  background-color: #ff5a2a;
+  border-color: #ff5a2a;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.menuBar button:focus-visible {
+  outline: none;
+  border-color: #ff7a45;
+  box-shadow: 0 0 0 3px rgba(255, 122, 69, 0.25);
+}
+
+.menuBar button.is_active {
+  background-color: rgba(255, 90, 42, 0.18);
+  border-color: #ff7a45;
+  color: #c93b12;
+}
+
+.menuBar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.heading3 {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.ProseMirror {
+  display: block;
+  padding: 0.75rem 0.9rem;
+  background-color: transparent;
+  color: inherit;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  text-align: start;
+}
+
+.ProseMirror:focus {
+  border: none;
+  outline: none;
+}
+
+.ProseMirror > * + * {
+  margin-top: 0.65rem;
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+  padding: 0 1.4rem;
+  color: inherit;
+}
+
+.ProseMirror li + li {
+  margin-top: 0.25rem;
+}
+
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3,
+.ProseMirror h4,
+.ProseMirror h5,
+.ProseMirror h6 {
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.ProseMirror h1 {
+  font-size: 1.3rem;
+}
+
+.ProseMirror h2 {
+  font-size: 1.12rem;
+}
+
+.ProseMirror h3 {
+  font-size: 1rem;
+}
+
+.ProseMirror pre {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background-color: #111116;
+  color: #f4f4f6;
+  font-family:
+    "JetBrainsMono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.ProseMirror code {
+  padding: 0.12rem 0.35rem;
+  border-radius: 6px;
+  background-color: rgba(201, 59, 18, 0.12);
+  color: #c93b12;
+  font-family:
+    "JetBrainsMono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+  font-size: 0.85em;
+}
+
+.ProseMirror pre code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+.ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.ProseMirror blockquote {
+  margin: 0;
+  padding: 0.45rem 0.85rem;
+  border-left: 3px solid #ff7a45;
+  border-radius: 0 8px 8px 0;
+  background-color: rgba(255, 122, 69, 0.08);
+  color: inherit;
+}
+
+.ProseMirror hr {
+  margin: 1.1rem 0;
+  border: none;
+  border-top: 1px solid rgba(20, 20, 24, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  .textEditor {
+    background-color: rgba(17, 17, 22, 0.9);
+    color: #f4f4f6;
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+  }
+
+  .menuBar {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .menuBar button {
+    border-color: rgba(255, 255, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.04);
+    color: #f4f4f6;
+  }
+
+  .menuBar button.is_active {
+    background-color: rgba(255, 90, 42, 0.22);
+    border-color: #ff7a45;
+    color: #ffffff;
+  }
+
+  .ProseMirror code {
+    background-color: rgba(255, 122, 69, 0.15);
+    color: #ff946b;
+  }
+
+  .ProseMirror hr {
+    border-top-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+@media (max-width: 640px) {
+  .menuBar {
+    padding: 0.45rem;
+    gap: 0.25rem;
+  }
+
+  .ProseMirror {
+    padding: 0.7rem 0.8rem;
+    min-height: 125px;
+    font-size: 0.88rem;
+  }
+}
