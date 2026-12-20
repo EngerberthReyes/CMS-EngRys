@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { verify } from "jsonwebtoken";
 import { hash } from "bcryptjs";
 import { consultar } from "@/mysql/base-de-datos";
+import { validarUrlRed } from "@/utilidades/validarUrlRed";
 
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
 
+// Nombres que usa la página (camelCase) → nombre interno
 const ALIAS = {
   nombreCompletoUsuario: "nombre_completo",
   correoElectronicoDeUsuario: "correo_electronico",
@@ -17,6 +19,7 @@ const ALIAS = {
   numeroCodigoPostal: "numero_codigo_postal",
 };
 
+// Columnas de `personas` que se guardan tal cual (texto)
 const COLUMNAS_TEXTO = new Set(["descripcion_personal"]);
 const COLUMNAS_REDES = new Set([
   "facebook",
@@ -26,14 +29,14 @@ const COLUMNAS_REDES = new Set([
   "sitio_web",
 ]);
 
-const extraerFilas = (resultado) => {
+function extraerFilas(resultado) {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-};
+}
 
-const extraerInsertId = (resultado) => {
+function extraerInsertId(resultado) {
   if (resultado && typeof resultado === "object" && "insertId" in resultado) {
     return resultado.insertId;
   }
@@ -44,28 +47,18 @@ const extraerInsertId = (resultado) => {
     if (primero) return primero.insertId;
   }
   return null;
-};
+}
 
-const limpiarTexto = (valor) => {
+function limpiarTexto(valor) {
   return typeof valor === "string" ? valor.trim() : String(valor ?? "").trim();
-};
+}
 
-const sinEtiquetas = (valor) => {
+function sinEtiquetas(valor) {
   return typeof valor === "string" ? valor.replace(/<[^>]*>/g, "").trim() : "";
-};
+}
 
-const esFechaValida = (fechaStr) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) return false;
-  const [anio, mes, dia] = fechaStr.split("-").map(Number);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  return (
-    fecha.getUTCFullYear() === anio &&
-    fecha.getUTCMonth() === mes - 1 &&
-    fecha.getUTCDate() === dia
-  );
-};
-
-const repartirNombre = (nuevoCompleto, nombreActual, apellidoActual) => {
+// Si el nombre completo cambió, intenta conservar la parte que no se editó
+function repartirNombre(nuevoCompleto, nombreActual, apellidoActual) {
   const completo = nuevoCompleto.trim().replace(/\s+/g, " ");
   const nombre = (nombreActual || "").trim();
   const apellido = (apellidoActual || "").trim();
@@ -84,7 +77,7 @@ const repartirNombre = (nuevoCompleto, nombreActual, apellidoActual) => {
   }
   const partes = completo.split(" ");
   return { nombre: partes[0], apellido: partes.slice(1).join(" ") };
-};
+}
 
 export const PUT = async (request) => {
   try {
@@ -114,6 +107,7 @@ export const PUT = async (request) => {
       );
     }
 
+    // Cualquier usuario autenticado (incluido el rol 2) puede editar SU perfil.
     const filasUsuario = extraerFilas(
       await consultar(
         DB_CMS,
@@ -139,6 +133,7 @@ export const PUT = async (request) => {
       );
     }
 
+    // 1) claves ya internas; 2) los nombres de la página las sobrescriben
     const entrada = {};
     for (const [campo, valor] of Object.entries(body)) {
       if (!(campo in ALIAS)) entrada[campo] = valor;
@@ -156,6 +151,7 @@ export const PUT = async (request) => {
       actualizados[columna] = columna === "clave" ? true : valor;
     };
 
+    // Cédula
     if (entrada.cedula !== undefined && limpiarTexto(entrada.cedula) !== "") {
       const digitos = limpiarTexto(entrada.cedula).replace(/\D+/g, "");
       if (digitos.length < 5 || digitos.length > 9) {
@@ -180,6 +176,7 @@ export const PUT = async (request) => {
       agregar("cedula", Number(digitos));
     }
 
+    // Correo
     if (
       entrada.correo_electronico !== undefined &&
       limpiarTexto(entrada.correo_electronico) !== ""
@@ -207,19 +204,11 @@ export const PUT = async (request) => {
       agregar("correo_electronico", correo);
     }
 
+    // Fecha de nacimiento: solo el formato AAAA-MM-DD que genera el formulario
     if (
-      entrada.fecha_nacimiento !== undefined &&
-      entrada.fecha_nacimiento !== ""
+      typeof entrada.fecha_nacimiento === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(entrada.fecha_nacimiento)
     ) {
-      if (
-        typeof entrada.fecha_nacimiento !== "string" ||
-        !esFechaValida(entrada.fecha_nacimiento)
-      ) {
-        return NextResponse.json(
-          { error: "Fecha de nacimiento inválida (usa AAAA-MM-DD)." },
-          { status: 400 },
-        );
-      }
       if (entrada.fecha_nacimiento > new Date().toISOString().slice(0, 10)) {
         return NextResponse.json(
           { error: "La fecha de nacimiento no puede ser futura." },
@@ -229,6 +218,7 @@ export const PUT = async (request) => {
       agregar("fecha_nacimiento", entrada.fecha_nacimiento);
     }
 
+    // Nombre completo (solo si realmente cambió)
     const nombreActual = filasUsuario[0].nombre || "";
     const apellidoActual = filasUsuario[0].apellido || "";
     if (
@@ -246,8 +236,23 @@ export const PUT = async (request) => {
       agregar("apellido", apellido || "Sin apellido");
     }
 
+    // Redes sociales y descripción (vacío = borrar)
     for (const columna of [...COLUMNAS_REDES, ...COLUMNAS_TEXTO]) {
       if (entrada[columna] === undefined || entrada[columna] === null) continue;
+
+      // Redes sociales y sitio web: se comprueba que el enlace sea correcto
+      if (COLUMNAS_REDES.has(columna)) {
+        const resultado = validarUrlRed(columna, entrada[columna]);
+        if (!resultado.ok) {
+          return NextResponse.json(
+            { error: resultado.mensaje, campo: columna },
+            { status: 400 },
+          );
+        }
+        agregar(columna, resultado.vacio ? null : resultado.url);
+        continue;
+      }
+
       const texto =
         columna === "descripcion_personal"
           ? sinEtiquetas(String(entrada[columna]))
@@ -255,6 +260,7 @@ export const PUT = async (request) => {
       agregar(columna, texto === "" ? null : texto.slice(0, 255));
     }
 
+    // Contraseña (solo si se escribió una nueva)
     if (typeof entrada.clave === "string" && entrada.clave.trim() !== "") {
       if (entrada.clave.length < 6) {
         return NextResponse.json(
@@ -265,6 +271,7 @@ export const PUT = async (request) => {
       agregar("clave", await hash(entrada.clave, 11));
     }
 
+    // Nacionalidad y género: solo valores reconocidos (nunca escribir NULL)
     if (entrada.nacionalidad !== undefined) {
       const t = limpiarTexto(entrada.nacionalidad).toLowerCase();
       if (["venezolano", "venezolana", "v", "1"].includes(t)) {
@@ -288,6 +295,7 @@ export const PUT = async (request) => {
       );
     }
 
+    // Dirección (cada persona tiene su propia fila en `direcciones`)
     if (idDireccion && entrada.direccion_completa !== undefined) {
       const dir = sinEtiquetas(String(entrada.direccion_completa));
       await consultar(
@@ -298,6 +306,8 @@ export const PUT = async (request) => {
       actualizados.direccion_completa = dir || "No especificada";
     }
 
+    // Código postal: los códigos se comparten entre usuarios, así que NO se
+    // modifica la fila existente; se busca/crea una y se apunta la dirección a ella.
     if (idDireccion && entrada.numero_codigo_postal !== undefined) {
       const digitos = limpiarTexto(entrada.numero_codigo_postal).match(
         /\d+/,
@@ -336,14 +346,12 @@ export const PUT = async (request) => {
                     [idParroquia, numero],
                   ),
                 );
-          if (idCodigo) {
-            await consultar(
-              DB_CMS,
-              "UPDATE direcciones SET id_codigo_postal = ? WHERE id_direccion = ?;",
-              [idCodigo, idDireccion],
-            );
-            actualizados.numero_codigo_postal = numero;
-          }
+          await consultar(
+            DB_CMS,
+            "UPDATE direcciones SET id_codigo_postal = ? WHERE id_direccion = ?;",
+            [idCodigo, idDireccion],
+          );
+          actualizados.numero_codigo_postal = numero;
         }
       }
     }

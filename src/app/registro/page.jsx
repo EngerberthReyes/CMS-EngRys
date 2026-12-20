@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { hash } from "bcryptjs";
 import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
 import Loading from "@/componentes/loading/loading.jsx";
 import stylesRegistro from "../CSS/styles-registro.module.css";
+import { validarCampoUrl } from "@/utilidades/validarUrlRed";
 
 const TITULOS_PASOS = {
   1: "Datos personales básicos",
@@ -80,6 +81,19 @@ const MESES = [
   "Diciembre",
 ];
 
+// Convierte el HTML del editor (Tiptap) en texto plano conservando los saltos de línea
+const htmlATexto = (html) =>
+  String(html ?? "")
+    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+
 const OjoAbierto = () => (
   <svg
     width="20"
@@ -128,7 +142,7 @@ const Registro = () => {
     mode: "onChange",
     defaultValues: {
       nacionalidad: "V",
-      sexo: "",
+      sexo: "Masculino",
       pais: "",
       estado: "",
       ciudad: "",
@@ -145,7 +159,19 @@ const Registro = () => {
   const [pasoFormulario, setPasoFormulario] = useState(1);
   const [mostrarClave, setMostrarClave] = useState(false);
   const [mostrarSegundaClave, setMostrarSegundaClave] = useState(false);
-  const [description, setDescription] = useState("");
+  const [description, setDescriptionEstado] = useState("");
+  // Función estable (useCallback) para que el editor no se reinicie en cada render
+  const setDescription = useCallback(
+    (valor) => {
+      const texto =
+        typeof valor === "string"
+          ? valor
+          : String(valor?.html ?? valor?.target?.value ?? "");
+      setDescriptionEstado(texto);
+      setValue("direccionDescripcion", texto);
+    },
+    [setValue],
+  );
   const [usuarioRegistrado, setUsuarioRegistrado] = useState(false);
   const [estatusActivo, setEstatusActivo] = useState(false);
   const [mensajeErrorSubmit, setMensajeErrorSubmit] = useState("");
@@ -204,6 +230,7 @@ const Registro = () => {
   const estadoSeleccionado = watch("estado");
   const municipioSeleccionado = watch("municipio");
 
+  // ¿Está completo el paso actual? Controla los botones "Siguiente" y "Completar Registro"
   const valores = watch();
   const llenos = (...campos) =>
     campos.every((c) => String(valores?.[c] ?? "").trim() !== "");
@@ -247,6 +274,7 @@ const Registro = () => {
           )
         );
       case 3:
+        // Redes sociales opcionales: solo se exige que lo escrito sea válido
         return sinErrores("facebook", "instagram", "x", "tiktok", "sitio_web");
       case 4:
         return (
@@ -270,6 +298,7 @@ const Registro = () => {
     setFechaActual(fechaHoy);
   }, []);
 
+  // Fecha de nacimiento en tres listas (día - mes - año) → se guarda como AAAA-MM-DD
   const anioActual = new Date().getFullYear();
   const aniosNacimiento = Array.from({ length: 120 }, (_, i) => anioActual - i);
   const diasEnMes =
@@ -294,6 +323,7 @@ const Registro = () => {
     }
   }, [diaNac, mesNac, anioNac, diasEnMes, setValue]);
 
+  // Obtener cédulas, correos y la lista completa de países desde /API/personas
   useEffect(() => {
     const obtenerInformacionBaseDeDatos = async () => {
       try {
@@ -325,6 +355,7 @@ const Registro = () => {
     obtenerInformacionBaseDeDatos();
   }, []);
 
+  // Nacionalidad V → país fijo Venezuela. Nacionalidad E → el usuario elige entre todos los países.
   useEffect(() => {
     if (nacionalidad === "V") {
       setValue("pais", "Venezuela", { shouldValidate: true });
@@ -335,6 +366,7 @@ const Registro = () => {
 
   const paisesDisponibles = nacionalidad === "V" ? ["Venezuela"] : paises;
 
+  // Helper: pide un nivel de ubicación a la API y devuelve un arreglo de nombres
   const pedirUbicacion = async (params, clave) => {
     try {
       const respuesta = await axios.get("/API/personas", { params });
@@ -348,6 +380,7 @@ const Registro = () => {
     }
   };
 
+  // País → estados
   useEffect(() => {
     let cancelado = false;
     setValue("estado", "");
@@ -372,6 +405,7 @@ const Registro = () => {
     };
   }, [pais, setValue]);
 
+  // Estado → ciudades (y municipios si es Venezuela)
   useEffect(() => {
     let cancelado = false;
     setValue("ciudad", "");
@@ -408,6 +442,7 @@ const Registro = () => {
     };
   }, [estadoSeleccionado, pais, setValue]);
 
+  // Municipio → parroquias (solo Venezuela)
   useEffect(() => {
     let cancelado = false;
     setValue("parroquia", "");
@@ -442,6 +477,7 @@ const Registro = () => {
     };
   }, [municipioSeleccionado, estadoSeleccionado, pais, setValue]);
 
+  // Validar cédula duplicada
   useEffect(() => {
     if (cedula && cedulas.includes(String(cedula))) {
       setMensajeCedula("Esta cédula ya está registrada");
@@ -451,6 +487,7 @@ const Registro = () => {
     }
   }, [cedula, cedulas]);
 
+  // Validar correo duplicado
   useEffect(() => {
     if (correo && correos.includes(correo)) {
       setMensajeCorreo("Este correo electrónico ya está registrado");
@@ -460,6 +497,7 @@ const Registro = () => {
     }
   }, [correo, correos]);
 
+  // Captura de pantalla de sitio web
   useEffect(() => {
     const screenShot = async (url) => {
       setInterruptorLoading(true);
@@ -533,6 +571,7 @@ const Registro = () => {
   const onSubmit = async (data) => {
     setMensajeErrorSubmit("");
 
+    // Enter en pasos anteriores avanza de paso en vez de enviar el formulario
     if (pasoFormulario !== 4) {
       siguienteFormulario();
       return;
@@ -559,7 +598,9 @@ const Registro = () => {
         sexo: data.sexo,
         nacionalidad: data.nacionalidad,
         nacimiento: data.nacimiento,
-        direccionDescripcion: description.replace(/<.*?>/g, "").trim(),
+        direccionDescripcion: htmlATexto(
+          data.direccionDescripcion ?? description,
+        ),
         pais: data.pais,
         estado: data.estado,
         ciudad: data.ciudad,
@@ -653,7 +694,7 @@ const Registro = () => {
           />
         </section>
 
-        {}
+        {/* PASO 1: DATOS PERSONALES */}
         {pasoFormulario === 1 && (
           <>
             <section className={stylesRegistro.filaDoble}>
@@ -708,7 +749,7 @@ const Registro = () => {
 
             <section className={stylesRegistro.grupoCampo}>
               <label htmlFor="cedula" className={stylesRegistro.label}>
-                Documento de Identidad [Cédula]
+                Documento de Identidad (Cédula)
               </label>
               <section className={stylesRegistro.seccionNacionalidad}>
                 <select
@@ -718,8 +759,8 @@ const Registro = () => {
                     required: "Seleccione una nacionalidad",
                   })}
                 >
-                  <option value="V">V [Venezolano]</option>
-                  <option value="E">E [Extranjero]</option>
+                  <option value="V">V (Venezolano)</option>
+                  <option value="E">E (Extranjero)</option>
                 </select>
                 <input
                   id="cedula"
@@ -884,7 +925,7 @@ const Registro = () => {
           </>
         )}
 
-        {}
+        {/* PASO 2: UBICACIÓN */}
         {pasoFormulario === 2 && (
           <>
             <section className={stylesRegistro.grupoCampo}>
@@ -1043,7 +1084,10 @@ const Registro = () => {
                 <span className={stylesRegistro.opcionalTag}>(Opcional)</span>
               </label>
               <section className={stylesRegistro.contenedorEditor}>
-                <Tiptap setDescription={setDescription} />
+                <Tiptap
+                  setDescription={setDescription}
+                  contenido={description}
+                />
               </section>
             </section>
 
@@ -1068,7 +1112,7 @@ const Registro = () => {
           </>
         )}
 
-        {}
+        {/* PASO 3: REDES SOCIALES */}
         {pasoFormulario === 3 && (
           <>
             <section className={stylesRegistro.filaDoble}>
@@ -1083,11 +1127,7 @@ const Registro = () => {
                   type="url"
                   placeholder="https://facebook.com/usuario"
                   {...register("facebook", {
-                    pattern: {
-                      value:
-                        /^https:\/\/(www\.)?facebook\.com\/[a-zA-Z0-9._\-?&=]+/,
-                      message: "URL de Facebook inválida",
-                    },
+                    validate: validarCampoUrl("facebook"),
                   })}
                 />
                 {errors.facebook && (
@@ -1108,11 +1148,7 @@ const Registro = () => {
                   type="url"
                   placeholder="https://instagram.com/usuario"
                   {...register("instagram", {
-                    pattern: {
-                      value:
-                        /^https:\/\/(www\.)?instagram\.com\/[a-zA-Z0-9._\-?&=]+/,
-                      message: "URL de Instagram inválida",
-                    },
+                    validate: validarCampoUrl("instagram"),
                   })}
                 />
                 {errors.instagram && (
@@ -1135,11 +1171,7 @@ const Registro = () => {
                   type="url"
                   placeholder="https://x.com/usuario"
                   {...register("x", {
-                    pattern: {
-                      value:
-                        /^https:\/\/(www\.)?(x\.com|twitter\.com)\/[a-zA-Z0-9._\-?&=]+/,
-                      message: "URL de X inválida",
-                    },
+                    validate: validarCampoUrl("x"),
                   })}
                 />
                 {errors.x && (
@@ -1160,11 +1192,7 @@ const Registro = () => {
                   type="url"
                   placeholder="https://tiktok.com/@usuario"
                   {...register("tiktok", {
-                    pattern: {
-                      value:
-                        /^https:\/\/(www\.)?tiktok\.com\/@[a-zA-Z0-9._\-?&=]+/,
-                      message: "URL de TikTok inválida",
-                    },
+                    validate: validarCampoUrl("tiktok"),
                   })}
                 />
                 {errors.tiktok && (
@@ -1186,10 +1214,7 @@ const Registro = () => {
                 type="url"
                 placeholder="https://tusitio.com"
                 {...register("sitio_web", {
-                  pattern: {
-                    value: /^https?:\/\/.+/,
-                    message: "URL inválida",
-                  },
+                  validate: validarCampoUrl("sitioWeb"),
                 })}
               />
               {errors.sitio_web && (
@@ -1233,7 +1258,7 @@ const Registro = () => {
           </>
         )}
 
-        {}
+        {/* PASO 4: CREDENCIALES DE ACCESO */}
         {pasoFormulario === 4 && (
           <>
             <section className={stylesRegistro.grupoCampo}>

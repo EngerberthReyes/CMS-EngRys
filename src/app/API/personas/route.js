@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hash, compare } from "bcryptjs";
 import { consultar } from "@/mysql/base-de-datos";
+import { validarUrlRed } from "@/utilidades/validarUrlRed";
 
 export const dynamic = "force-dynamic";
 
@@ -8,14 +9,16 @@ const DB_CMS = process.env.DB_CMS_NAME || "cms";
 const DB_WORLD = process.env.DB_WORLD_NAME || "world";
 const DB_VENEZUELA = process.env.DB_VENEZUELA_NAME || "venezuela";
 
-const extraerFilas = (resultado) => {
+/* ───────────── utilidades ───────────── */
+
+function extraerFilas(resultado) {
   if (Array.isArray(resultado) && Array.isArray(resultado[0])) {
     return resultado[0];
   }
   return Array.isArray(resultado) ? resultado : [];
-};
+}
 
-const extraerInsertId = (resultado) => {
+function extraerInsertId(resultado) {
   if (resultado && typeof resultado === "object" && "insertId" in resultado) {
     return resultado.insertId;
   }
@@ -26,40 +29,40 @@ const extraerInsertId = (resultado) => {
     if (primero) return primero.insertId;
   }
   return null;
-};
+}
 
-const limpiarTexto = (valor) => {
+function limpiarTexto(valor) {
   return typeof valor === "string" ? valor.trim() : "";
-};
+}
 
-const limpiarDireccion = (valor) => {
+function limpiarDireccion(valor) {
   if (typeof valor !== "string") return "";
   return valor
     .replace(/[<>;():{}'"=]/g, "")
     .replace(/[^\w\sáéíóúÁÉÍÓÚñÑ.,#-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-};
+}
 
-const esVenezuela = (pais) => {
+function esVenezuela(pais) {
   return limpiarTexto(pais).toLowerCase() === "venezuela";
-};
+}
 
 /* ───────────── catálogos de ubicación (lectura) ─────────────
    Antes se usaba GROUP_CONCAT, que MySQL corta en 1024 caracteres
    (group_concat_max_len). Por eso solo llegaban unos pocos países/ciudades.
    Ahora cada nivel se consulta por separado y se devuelve como lista real. */
 
-const listarPaises = async () => {
+async function listarPaises() {
   return extraerFilas(
     await consultar(
       DB_WORLD,
       "SELECT id, name AS pais FROM countries ORDER BY name ASC;",
     ),
   );
-};
+}
 
-const listarEstados = async (pais) => {
+async function listarEstados(pais) {
   if (esVenezuela(pais)) {
     return extraerFilas(
       await consultar(
@@ -79,9 +82,9 @@ const listarEstados = async (pais) => {
       [pais],
     ),
   );
-};
+}
 
-const listarCiudades = async (pais, estado) => {
+async function listarCiudades(pais, estado) {
   if (esVenezuela(pais)) {
     return extraerFilas(
       await consultar(
@@ -107,9 +110,9 @@ const listarCiudades = async (pais, estado) => {
       [pais, estado],
     ),
   );
-};
+}
 
-const listarMunicipios = async (estado) => {
+async function listarMunicipios(estado) {
   return extraerFilas(
     await consultar(
       DB_VENEZUELA,
@@ -121,9 +124,9 @@ const listarMunicipios = async (estado) => {
       [estado],
     ),
   );
-};
+}
 
-const listarParroquias = async (estado, municipio) => {
+async function listarParroquias(estado, municipio) {
   return extraerFilas(
     await consultar(
       DB_VENEZUELA,
@@ -136,9 +139,11 @@ const listarParroquias = async (estado, municipio) => {
       [estado, municipio],
     ),
   );
-};
+}
 
-const obtenerOInsertarPais = async (nombre) => {
+/* ───────────── escritura en CMS (obtener o insertar) ───────────── */
+
+async function obtenerOInsertarPais(nombre) {
   const limpio = limpiarTexto(nombre) || "Venezuela";
   const existente = extraerFilas(
     await consultar(
@@ -153,9 +158,9 @@ const obtenerOInsertarPais = async (nombre) => {
       limpio,
     ]),
   );
-};
+}
 
-const obtenerOInsertarEstado = async (idPais, nombre) => {
+async function obtenerOInsertarEstado(idPais, nombre) {
   const limpio = limpiarTexto(nombre) || "No especificado";
   const existente = extraerFilas(
     await consultar(
@@ -172,9 +177,9 @@ const obtenerOInsertarEstado = async (idPais, nombre) => {
       [idPais, limpio],
     ),
   );
-};
+}
 
-const obtenerOInsertarCiudad = async (idEstado, nombre) => {
+async function obtenerOInsertarCiudad(idEstado, nombre) {
   const limpio = limpiarTexto(nombre) || "No especificada";
   const existente = extraerFilas(
     await consultar(
@@ -191,9 +196,9 @@ const obtenerOInsertarCiudad = async (idEstado, nombre) => {
       [idEstado, limpio],
     ),
   );
-};
+}
 
-const obtenerOInsertarMunicipio = async (idCiudad, nombre) => {
+async function obtenerOInsertarMunicipio(idCiudad, nombre) {
   const limpio = limpiarTexto(nombre) || "No especificado";
   const existente = extraerFilas(
     await consultar(
@@ -210,9 +215,9 @@ const obtenerOInsertarMunicipio = async (idCiudad, nombre) => {
       [idCiudad, limpio],
     ),
   );
-};
+}
 
-const obtenerOInsertarParroquia = async (idMunicipio, nombre) => {
+async function obtenerOInsertarParroquia(idMunicipio, nombre) {
   const limpio = limpiarTexto(nombre) || "No especificada";
   const existente = extraerFilas(
     await consultar(
@@ -229,9 +234,10 @@ const obtenerOInsertarParroquia = async (idMunicipio, nombre) => {
       [idMunicipio, limpio],
     ),
   );
-};
+}
 
-const obtenerOInsertarCodigoPostal = async (idParroquia, codigo) => {
+async function obtenerOInsertarCodigoPostal(idParroquia, codigo) {
+  // El formulario envía "1000 - Distrito Capital": solo interesa el número.
   const digitos = String(codigo ?? "").match(/\d+/)?.[0];
   const numero = digitos ? Number(digitos) : null;
 
@@ -250,9 +256,9 @@ const obtenerOInsertarCodigoPostal = async (idParroquia, codigo) => {
       [idParroquia, numero],
     ),
   );
-};
+}
 
-const resolverIdCatalogo = async (tabla, columnaId, preferidos = []) => {
+async function resolverIdCatalogo(tabla, columnaId, preferidos = []) {
   const filas = extraerFilas(
     await consultar(
       DB_CMS,
@@ -265,7 +271,7 @@ const resolverIdCatalogo = async (tabla, columnaId, preferidos = []) => {
     if (encontrada) return Number(encontrada[columnaId]);
   }
   return Number(filas[0][columnaId]);
-};
+}
 
 /* ───────────── GET ─────────────
    /API/personas                                   → personas (cédula/correo) + países
@@ -303,6 +309,7 @@ export const GET = async (request) => {
       });
     }
 
+    // Carga inicial: solo cédulas/correos (NUNCA la clave) y la lista de países.
     const [rawPersonas, paises] = await Promise.all([
       consultar(
         DB_CMS,
@@ -323,6 +330,8 @@ export const GET = async (request) => {
     );
   }
 };
+
+/* ───────────── POST ───────────── */
 
 export const POST = async (request) => {
   let paso = "leer_body";
@@ -365,6 +374,8 @@ export const POST = async (request) => {
       );
     }
     if (repetirClave !== undefined) {
+      // El cliente envía el hash bcrypt en claveHash y la clave en claro en
+      // repetirClave, por eso no se pueden comparar con !==.
       const venieneHasheada = /^\$2[aby]\$\d{2}\$/.test(clavePlana);
       const coinciden = venieneHasheada
         ? await compare(String(repetirClave), clavePlana)
@@ -383,6 +394,25 @@ export const POST = async (request) => {
         { error: "La cédula debe tener entre 5 y 9 dígitos." },
         { status: 400 },
       );
+    }
+
+    // Redes sociales y sitio web: deben ser enlaces correctos (son opcionales)
+    const redesValidadas = {};
+    for (const [campo, valor] of Object.entries({
+      facebook,
+      instagram,
+      x,
+      tiktok,
+      sitio_web,
+    })) {
+      const resultado = validarUrlRed(campo, valor);
+      if (!resultado.ok) {
+        return NextResponse.json(
+          { error: resultado.mensaje, campo },
+          { status: 400 },
+        );
+      }
+      redesValidadas[campo] = resultado.vacio ? null : resultado.url;
     }
 
     paso = "verificar_correo";
@@ -474,15 +504,15 @@ export const POST = async (request) => {
         nombreLimpio,
         apellidoLimpio || "Sin apellido",
         cedulaNumerica,
-        "/FotosdePerfil/Barranca Abajo.jpg",
+        "/FotosDePerfil/Barranca Abajo.jpg",
         fechaNacimientoValida,
         correoLimpio,
         claveFinal,
-        limpiarTexto(facebook) || null,
-        limpiarTexto(instagram) || null,
-        limpiarTexto(x) || null,
-        limpiarTexto(tiktok) || null,
-        limpiarTexto(sitio_web) || null,
+        redesValidadas.facebook,
+        redesValidadas.instagram,
+        redesValidadas.x,
+        redesValidadas.tiktok,
+        redesValidadas.sitio_web,
         null,
       ],
     );

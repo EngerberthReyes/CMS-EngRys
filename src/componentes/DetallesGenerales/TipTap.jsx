@@ -116,7 +116,7 @@ const MenuBar = ({ editor }) => {
   );
 };
 
-export const Tiptap = ({ setDescription, resetKey = 0 }) => {
+export const Tiptap = ({ setDescription, resetKey = 0, contenido = "" }) => {
   const editor = useEditor({
     extensions: [StarterKit],
     content: "",

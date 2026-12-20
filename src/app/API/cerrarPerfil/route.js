@@ -1,4 +1,3 @@
-import { stringifyCookie } from "cookie";
 import { NextResponse } from "next/server";
 
 export const GET = async (request) => {
@@ -6,15 +5,6 @@ export const GET = async (request) => {
     const teniaCookie = Boolean(
       request.cookies.get("cookieInformacion")?.value,
     );
-
-    const serialized = stringifyCookie("cookieInformacion", "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 0,
-      expires: new Date(0),
-      path: "/",
-    });
 
     const response = NextResponse.json(
       {
@@ -25,7 +15,8 @@ export const GET = async (request) => {
       { status: 200 },
     );
 
-    response.headers.set("Set-Cookie", serialized);
+    response.cookies.delete("cookieInformacion");
+
     return response;
   } catch (error) {
     console.error("Error al eliminar la cookie de sesión:", error);

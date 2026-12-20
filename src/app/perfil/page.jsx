@@ -10,6 +10,7 @@ import stylesPerfil from "../CSS/styles-perfil.module.css";
 import { useRouter } from "next/navigation";
 import Detalles from "@/componentes/DetallesGenerales/Detalles";
 import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
+import { validarUrlRed, validarCampoUrl } from "@/utilidades/validarUrlRed";
 
 const MESES_PERFIL = [
   "Enero",
@@ -48,6 +49,11 @@ const CAMPOS_PERFIL = {
   tiktok: "Perfil de TikTok",
 };
 
+const CAMPOS_REDES = ["x", "instagram", "facebook", "sitioWeb", "tiktok"];
+
+// Estos campos se muestran siempre, aunque estén vacíos, para poder agregarlos
+const CAMPOS_SIEMPRE_VISIBLES = ["direccionCompleta", ...CAMPOS_REDES];
+
 const normalizarSrcFotoPerfil = (valor) => {
   if (typeof valor !== "string" || !valor.trim()) {
     return "/Imagenes/epigrafe73.png";
@@ -61,7 +67,7 @@ const normalizarSrcFotoPerfil = (valor) => {
 
   const rutaConBarra = limpia.startsWith("/")
     ? limpia
-    : `/FotosdePerfil/${limpia}`;
+    : `/FotosDePerfil/${limpia}`;
 
   return rutaConBarra
     .split("/")
@@ -157,8 +163,88 @@ const obtenerMensajeError = (error, respaldo) => {
   );
 };
 
+// Acepta "2006-09-16" o "2006-09-16T04:00:00.000Z" y devuelve "16-Septiembre-2006"
+const formatearFechaNacimiento = (valor) => {
+  const coincidencia = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor ?? ""));
+  if (!coincidencia) return valor ?? "";
+  const [, anio, mes, dia] = coincidencia;
+  return `${dia}-${MESES_PERFIL[Number(mes) - 1] ?? mes}-${anio}`;
+};
+
+// Redes sociales y sitio web: enlace si existe, campo si se edita, "No agregado" si está vacío
+const BloqueRedes = ({
+  valorCampo,
+  editandoEsteCampo,
+  campoRegistro,
+  mensajeError,
+  estilosInputEdicion,
+  estilosTextoLectura,
+}) => {
+  const errorVisible = mensajeError ? (
+    <p
+      role="alert"
+      style={{
+        margin: "0.35rem 0 0",
+        color: "#e03131",
+        fontSize: "0.84rem",
+        fontWeight: 600,
+      }}
+    >
+      {mensajeError}
+    </p>
+  ) : null;
+
+  if (editandoEsteCampo) {
+    return (
+      <>
+        <input
+          defaultValue={valorCampo ?? ""}
+          {...campoRegistro}
+          className={stylesPerfil.inputClave}
+          style={{
+            ...estilosInputEdicion,
+            ...(mensajeError ? { border: "1px solid #e03131" } : {}),
+          }}
+          type="text"
+          placeholder="https://..."
+        />
+        {errorVisible}
+      </>
+    );
+  }
+
+  if (valorCampo) {
+    return (
+      <>
+        <a
+          href={normalizarUrlExterna(valorCampo)}
+          className={stylesPerfil.enlaceExterno}
+          style={estilosTextoLectura}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {valorCampo}
+        </a>
+        {errorVisible}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p style={{ ...estilosTextoLectura, opacity: 0.6 }}>No agregado</p>
+      {errorVisible}
+    </>
+  );
+};
+
 const Perfil = () => {
-  const { register, handleSubmit, reset } = useForm({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm({
     mode: "onChange",
   });
 
@@ -441,7 +527,18 @@ const Perfil = () => {
       const direccionCompleta =
         description || direccionActualizada || usuario?.direccionCompleta || "";
 
-      await axios.put("/API/cookiesHaciaBD", { ...datos, direccionCompleta });
+      // Normaliza los enlaces (agrega https:// si falta) antes de guardarlos
+      const datosListos = { ...datos };
+      for (const campo of CAMPOS_REDES) {
+        const resultado = validarUrlRed(campo, datosListos[campo]);
+        if (resultado.ok && !resultado.vacio)
+          datosListos[campo] = resultado.url;
+      }
+
+      await axios.put("/API/cookiesHaciaBD", {
+        ...datosListos,
+        direccionCompleta,
+      });
 
       const respuesta = await axios.get("/API/cookiesActualizar");
       const rawUsuario = extraerObjetoUsuario(respuesta.data);
@@ -518,13 +615,6 @@ const Perfil = () => {
     fontWeight: 500,
     wordBreak: "break-word",
     overflowWrap: "anywhere",
-  };
-
-  const formatearFechaNacimiento = (valor) => {
-    const coincidencia = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor ?? ""));
-    if (!coincidencia) return valor ?? "";
-    const [, anio, mes, dia] = coincidencia;
-    return `${dia}-${MESES_PERFIL[Number(mes) - 1] ?? mes}-${anio}`;
   };
 
   const estilosInputEdicion = {
@@ -797,7 +887,10 @@ const Perfil = () => {
                               ? usuario.sitio_web
                               : undefined);
 
-                        if (!valorCampo && iterador !== "direccionCompleta") {
+                        if (
+                          !valorCampo &&
+                          !CAMPOS_SIEMPRE_VISIBLES.includes(iterador)
+                        ) {
                           return null;
                         }
 
@@ -909,9 +1002,9 @@ const Perfil = () => {
                                 {iterador === "fechaNacimiento" &&
                                   (editandoEsteCampo ? (
                                     <input
-                                      defaultValue={formatearFechaNacimiento(
-                                        valorCampo,
-                                      )}
+                                      defaultValue={String(
+                                        valorCampo ?? "",
+                                      ).slice(0, 10)}
                                       {...register(iterador)}
                                       max={fechaActual}
                                       className={stylesPerfil.inputClave}
@@ -939,39 +1032,28 @@ const Perfil = () => {
                                     </p>
                                   ))}
 
-                                {[
-                                  "x",
-                                  "instagram",
-                                  "facebook",
-                                  "sitioWeb",
-                                  "tiktok",
-                                ].includes(iterador) &&
-                                  (editandoEsteCampo ? (
-                                    <input
-                                      defaultValue={valorCampo}
-                                      {...register(iterador)}
-                                      className={stylesPerfil.inputClave}
-                                      style={estilosInputEdicion}
-                                      type="text"
-                                    />
-                                  ) : (
-                                    <Link
-                                      href={normalizarUrlExterna(valorCampo)}
-                                      className={stylesPerfil.enlaceExterno}
-                                      style={estilosTextoLectura}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                    >
-                                      {valorCampo}
-                                    </Link>
-                                  ))}
+                                {CAMPOS_REDES.includes(iterador) && (
+                                  <BloqueRedes
+                                    valorCampo={valorCampo}
+                                    editandoEsteCampo={editandoEsteCampo}
+                                    campoRegistro={register(iterador, {
+                                      validate: validarCampoUrl(iterador),
+                                    })}
+                                    mensajeError={errors[iterador]?.message}
+                                    estilosInputEdicion={estilosInputEdicion}
+                                    estilosTextoLectura={estilosTextoLectura}
+                                  />
+                                )}
 
                                 {iterador === "direccionCompleta" &&
                                   (editandoEsteCampo ? (
                                     <section
                                       className={stylesPerfil.editorContenedor}
                                     >
-                                      <Tiptap setDescription={setDescription} />
+                                      <Tiptap
+                                        setDescription={setDescription}
+                                        contenido={description}
+                                      />
                                     </section>
                                   ) : (
                                     <section
@@ -1018,12 +1100,8 @@ const Perfil = () => {
                                   "cedula",
                                   "nacional",
                                   "direccionCompleta",
-                                  "x",
-                                  "instagram",
-                                  "facebook",
-                                  "tiktok",
                                   "numeroCodigoPostal",
-                                  "sitioWeb",
+                                  ...CAMPOS_REDES,
                                 ].includes(iterador) &&
                                   (editandoEsteCampo ? (
                                     <input
