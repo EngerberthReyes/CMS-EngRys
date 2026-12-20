@@ -1,7 +1,3 @@
-// Validador de enlaces de redes sociales y sitio web.
-// Se usa tanto en el navegador (formularios) como en el servidor (rutas API),
-// para que la comprobación sea la misma en los dos lados.
-
 const REGLAS = {
   facebook: {
     nombre: "Facebook",
@@ -31,19 +27,15 @@ const REGLAS = {
   },
 };
 
-// Acepta nombres de formulario (sitioWeb) y de base de datos (sitio_web)
 const ALIAS = { sitio_web: "sitioWeb", sitio_Web: "sitioWeb" };
 
 const HOST_VALIDO = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i;
 
 /**
- * Comprueba un enlace.
  * @returns {{ ok: boolean, vacio?: boolean, url?: string, mensaje?: string }}
- *   - vacío => ok: true, vacio: true (los campos son opcionales)
- *   - correcto => ok: true, url: enlace normalizado (con https://)
- *   - incorrecto => ok: false, mensaje
  */
-export function validarUrlRed(campo, valor) {
+
+export const validarUrlRed = (campo, valor) => {
   const clave = ALIAS[campo] || campo;
   const regla = REGLAS[clave];
   const texto = typeof valor === "string" ? valor.trim() : "";
@@ -91,7 +83,7 @@ export function validarUrlRed(campo, valor) {
         mensaje: `Debe ser un enlace de ${regla.nombre} (${regla.dominios.join(" o ")}).`,
       };
     }
-    // Debe apuntar a un perfil, no solo al dominio
+
     if (url.pathname.length <= 1) {
       return {
         ok: false,
@@ -107,9 +99,8 @@ export function validarUrlRed(campo, valor) {
   }
 
   return { ok: true, url: conProtocolo };
-}
+};
 
-// Para react-hook-form: devuelve true o el mensaje de error
 export const validarCampoUrl = (campo) => (valor) => {
   const resultado = validarUrlRed(campo, valor);
   return resultado.ok ? true : resultado.mensaje;

@@ -45,6 +45,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/sanitize-html": "^2.16.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "html-loader": "^5.1.0",
