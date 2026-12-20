@@ -405,7 +405,7 @@
   background-color: rgba(255, 90, 42, 0.06);
   padding: 0.8rem 0.95rem;
   width: 100%;
-  min-height: 4.1rem;
+  height: 100%;
   justify-content: center;
   display: flex;
   flex-wrap: wrap;
@@ -437,7 +437,7 @@
 .tituloAgregar {
   margin: 0;
   text-align: center;
-  font-size: clamp(0.9rem, 1.15vw, 0.98rem);
+  font-size: 0.9rem;
   font-weight: 700;
   overflow-wrap: anywhere;
 }

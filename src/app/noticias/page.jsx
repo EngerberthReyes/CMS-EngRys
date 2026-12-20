@@ -751,9 +751,9 @@ const Noticias = () => {
                         }
                         alt="Agregar Archivo"
                       />
-                      <h3 className={stylesNoticias.tituloAgregar}>
+                      <p className={stylesNoticias.tituloAgregar}>
                         Agregar Archivo
-                      </h3>
+                      </p>
                     </section>
                   </section>
                 </section>
