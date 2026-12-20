@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hash, compare } from "bcryptjs";
 import { consultar } from "@/mysql/base-de-datos";
 import { validarUrlRed } from "@/utilidades/validarUrlRed";
+import { sanitizarHtmlEditor } from "@/utilidades/sanitizarHtml";
 
 export const dynamic = "force-dynamic";
 
@@ -431,8 +432,9 @@ export const POST = async (request) => {
     }
 
     paso = "grabar_ubicacion_y_direccion";
-    const direccion =
-      limpiarDireccion(direccionDescripcion) || "No especificada";
+    // Se conserva el formato del editor, pero se eliminan etiquetas peligrosas
+    const direccionHtml = sanitizarHtmlEditor(direccionDescripcion, 2000);
+    const direccion = direccionHtml || "No especificada";
 
     const idPais = await obtenerOInsertarPais(pais);
     const idEstado = await obtenerOInsertarEstado(idPais, estado);
@@ -493,21 +495,22 @@ export const POST = async (request) => {
       `INSERT INTO personas (
         id_genero, id_rol, id_nacionalidad, id_direccion,
         nombre, apellido, cedula, fotoPerfil, fecha_nacimiento,
-        correo_electronico, clave,
+        correo_electronico, clave, descripcion_personal,
         facebook, instagram, x, tiktok, sitio_web, url_imagen_pagina
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       [
         idGenero,
         idRol,
         idNacionalidad,
         idDireccion,
         nombreLimpio,
-        apellidoLimpio || "Sin apellido",
+        apellidoLimpio || "Sin Apellido",
         cedulaNumerica,
-        "/FotosDePerfil/Barranca Abajo.jpg",
+        "/BarrancaAbajo.jpg",
         fechaNacimientoValida,
         correoLimpio,
         claveFinal,
+        direccionHtml || null,
         redesValidadas.facebook,
         redesValidadas.instagram,
         redesValidadas.x,

@@ -81,19 +81,6 @@ const MESES = [
   "Diciembre",
 ];
 
-// Convierte el HTML del editor (Tiptap) en texto plano conservando los saltos de línea
-const htmlATexto = (html) =>
-  String(html ?? "")
-    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\n{2,}/g, "\n")
-    .trim();
-
 const OjoAbierto = () => (
   <svg
     width="20"
@@ -598,9 +585,7 @@ const Registro = () => {
         sexo: data.sexo,
         nacionalidad: data.nacionalidad,
         nacimiento: data.nacimiento,
-        direccionDescripcion: htmlATexto(
-          data.direccionDescripcion ?? description,
-        ),
+        direccionDescripcion: data.direccionDescripcion ?? description,
         pais: data.pais,
         estado: data.estado,
         ciudad: data.ciudad,

@@ -803,6 +803,10 @@ const Perfil = () => {
                     {editorDescripcionPerfil ? (
                       <section className={stylesPerfil.editorSobreMi}>
                         <Tiptap
+                          contenido={
+                            descripcionPerfilModificacion?.descripcion_personal ||
+                            ""
+                          }
                           setDescription={(valor) =>
                             setDescripcionPerfilModificacion({
                               descripcion_personal: valor,

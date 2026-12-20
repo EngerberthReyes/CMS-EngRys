@@ -3,6 +3,7 @@ import { verify } from "jsonwebtoken";
 import { hash } from "bcryptjs";
 import { consultar } from "@/mysql/base-de-datos";
 import { validarUrlRed } from "@/utilidades/validarUrlRed";
+import { sanitizarHtmlEditor } from "@/utilidades/sanitizarHtml";
 
 const JWT_SECRET = process.env.JWT_SECRET || "cambiar-este-secreto-en-env";
 const DB_CMS = process.env.DB_CMS_NAME || "cms";
@@ -51,10 +52,6 @@ function extraerInsertId(resultado) {
 
 function limpiarTexto(valor) {
   return typeof valor === "string" ? valor.trim() : String(valor ?? "").trim();
-}
-
-function sinEtiquetas(valor) {
-  return typeof valor === "string" ? valor.replace(/<[^>]*>/g, "").trim() : "";
 }
 
 // Si el nombre completo cambió, intenta conservar la parte que no se editó
@@ -253,11 +250,10 @@ export const PUT = async (request) => {
         continue;
       }
 
-      const texto =
-        columna === "descripcion_personal"
-          ? sinEtiquetas(String(entrada[columna]))
-          : limpiarTexto(entrada[columna]);
-      agregar(columna, texto === "" ? null : texto.slice(0, 255));
+      // Descripción personal: se conserva el formato del editor (negrita, listas...)
+      // pero se eliminan etiquetas peligrosas.
+      const texto = sanitizarHtmlEditor(String(entrada[columna]), 5000);
+      agregar(columna, texto === "" ? null : texto);
     }
 
     // Contraseña (solo si se escribió una nueva)
@@ -297,7 +293,7 @@ export const PUT = async (request) => {
 
     // Dirección (cada persona tiene su propia fila en `direcciones`)
     if (idDireccion && entrada.direccion_completa !== undefined) {
-      const dir = sinEtiquetas(String(entrada.direccion_completa));
+      const dir = sanitizarHtmlEditor(String(entrada.direccion_completa), 2000);
       await consultar(
         DB_CMS,
         "UPDATE direcciones SET direccion_completa = ? WHERE id_direccion = ?;",
