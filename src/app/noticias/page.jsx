@@ -777,7 +777,7 @@ const Noticias = () => {
               )}
             </section>
 
-            {post.length > 0 && (
+            {post.length > 0 ? (
               <section className={stylesNoticias.bloqueFeed}>
                 <Post
                   post={post}
@@ -785,6 +785,12 @@ const Noticias = () => {
                   usuario={usuario}
                   enviandoBorrado={actualizadorPublicacion}
                 />
+              </section>
+            ) : (
+              <section className={stylesNoticias.seccionGrid}>
+                <h2 className={stylesNoticias.tituloSeccion}>
+                  Sin Publicaciones.
+                </h2>
               </section>
             )}
           </section>
@@ -901,7 +907,7 @@ const Noticias = () => {
                             width={22}
                             height={22}
                             src={
-                              temaActual === "oscuro"
+                              temaActual !== "oscuro"
                                 ? "/plus-solid-white.svg"
                                 : "/plus-solid-black.svg"
                             }
@@ -914,15 +920,25 @@ const Noticias = () => {
                       </section>
                     </section>
                   ) : (
-                    <h3 className={stylesNoticias.mensajeVacio}>
-                      Aún No Hay Noticias Disponibles.
-                    </h3>
+                    noticia.length === 0 && (
+                      <h3 className={stylesNoticias.mensajeVacio}>
+                        Aún No Hay Noticias Disponibles.
+                      </h3>
+                    )
                   )}
                 </section>
               </section>
-
               {noticia.length > 0 && (
-                <section className={stylesNoticias.listaNoticiasScroll}>
+                <section
+                  className={stylesNoticias.listaNoticiasScroll}
+                  style={{
+                    marginTop:
+                      puedePublicarNoticias &&
+                      (noticia.length > 0 || previewsNoticia.length > 0)
+                        ? "1rem"
+                        : "0",
+                  }}
+                >
                   <NoticiasPublicadas
                     noticia={noticia}
                     usuario={usuario}

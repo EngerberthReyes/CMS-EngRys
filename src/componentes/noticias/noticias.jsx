@@ -345,7 +345,7 @@ const NoticiasPublicadas = ({
               </section>
 
               <section style={{ minWidth: 0, width: "100%" }}>
-                {descripcion && <Detalles descripcion={descripcion} />}
+                {descripcion && <Detalles Descripcion={descripcion} />}
                 {enlaces.map((enlaceItem, idx) => (
                   <div
                     key={`${enlaceItem}-${idx}`}
@@ -391,6 +391,7 @@ const NoticiasPublicadas = ({
                           objectFit: "contain",
                           display: "block",
                         }}
+                        loop
                         controls
                       />
                     ) : (
@@ -425,6 +426,7 @@ const NoticiasPublicadas = ({
                         objectFit: "contain",
                         display: "block",
                       }}
+                      loop
                       controls
                     />
                   </section>
