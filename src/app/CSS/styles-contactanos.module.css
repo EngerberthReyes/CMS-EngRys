@@ -156,7 +156,6 @@
   gap: clamp(1.25rem, 2.5vw, 2rem);
   width: 100%;
   max-width: 1260px;
-  margin-inline: auto;
 }
 
 .seccionSecundaria {

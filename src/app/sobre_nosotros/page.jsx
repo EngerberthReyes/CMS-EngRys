@@ -185,7 +185,6 @@ const SobreNosotros = () => {
 
   return (
     <section className={stylesNosotros.contenedorBody}>
-      {}
       <header className={stylesNosotros.header}>
         <Link href="/" className={stylesNosotros.enlaceNormal}>
           <h1 className={stylesNosotros.tituloHeader}>EpíComputers</h1>
@@ -249,156 +248,156 @@ const SobreNosotros = () => {
           )}
         </section>
       </header>
-
-      {}
-      <main className={stylesNosotros.contenedorPrincipal}>
-        <section className={stylesNosotros.bannerHero}>
-          <h1 className={stylesNosotros.tituloHero}>Sobre EpíComputers</h1>
-          <p className={stylesNosotros.subtituloHero}>
-            Conoce nuestros valores, servicios y el propósito que impulsa cada
-            solución tecnológica.
-          </p>
-        </section>
-
-        <section className={stylesNosotros.gridContenido}>
-          {}
-          <section className={stylesNosotros.tarjetaSeccion}>
-            <h2 className={stylesNosotros.tituloSeccion}>
-              Servicios de Nuestra Empresa
-            </h2>
-
-            <ul className={stylesNosotros.listaElementos}>
-              {descriptions.map((item, index) => (
-                <li key={index} className={stylesNosotros.bloqueItem}>
-                  {currentEditIndex === index ? (
-                    <section>
-                      <section className={stylesNosotros.contenedorEditor}>
-                        <Tiptap setDescription={setDescription} />
-                      </section>
-                      <section className={stylesNosotros.accionesEdicion}>
-                        <button
-                          type="button"
-                          className={stylesNosotros.botonCancelar}
-                          onClick={() => setCurrentEditIndex(null)}
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          className={stylesNosotros.botonGuardar}
-                          onClick={guardarCambios}
-                        >
-                          Guardar Cambios
-                        </button>
-                      </section>
-                    </section>
-                  ) : (
-                    <section className={stylesNosotros.cuerpoBloque}>
-                      <section className={stylesNosotros.contenidoTexto}>
-                        <DetallesTres
-                          Descripcion={
-                            item?.contenido || "Descripción no disponible"
-                          }
-                        />
-                      </section>
-
-                      {esAdministrador && (
-                        <button
-                          type="button"
-                          className={stylesNosotros.botonEditar}
-                          onClick={() => cambiarElemento(index)}
-                          title="Editar sección"
-                          aria-label="Editar sección"
-                        >
-                          <Image
-                            className={stylesNosotros.icono_edit}
-                            width={20}
-                            height={20}
-                            src={
-                              temaActual === "oscuro"
-                                ? "/editar-theme-white.svg"
-                                : "/editar-theme-black.svg"
-                            }
-                            alt="Editar"
-                          />
-                        </button>
-                      )}
-                    </section>
-                  )}
-                </li>
-              ))}
-            </ul>
+      <main className={stylesNosotros.mainPrincipal}>
+        <main className={stylesNosotros.contenedorPrincipal}>
+          <section className={stylesNosotros.bannerHero}>
+            <h1 className={stylesNosotros.tituloHero}>Sobre EpíComputers</h1>
+            <p className={stylesNosotros.subtituloHero}>
+              Conoce nuestros valores, servicios y el propósito que impulsa cada
+              solución tecnológica.
+            </p>
           </section>
 
-          {}
-          <section className={stylesNosotros.tarjetaSeccion}>
-            <h2 className={stylesNosotros.tituloSeccion}>EpíComputers...</h2>
+          <section className={stylesNosotros.gridContenido}>
+            {}
+            <section className={stylesNosotros.tarjetaSeccion}>
+              <h2 className={stylesNosotros.tituloSeccion}>
+                Servicios de Nuestra Empresa
+              </h2>
 
-            <section className={stylesNosotros.listaElementos}>
-              {descriptionsA.map((item, index) => (
-                <article key={index} className={stylesNosotros.bloqueItem}>
-                  {currentEditIndexA === index ? (
-                    <section>
-                      <section className={stylesNosotros.contenedorEditor}>
-                        <Tiptap setDescription={setDescriptionA} />
+              <ul className={stylesNosotros.listaElementos}>
+                {descriptions.map((item, index) => (
+                  <li key={index} className={stylesNosotros.bloqueItem}>
+                    {currentEditIndex === index ? (
+                      <section>
+                        <section className={stylesNosotros.contenedorEditor}>
+                          <Tiptap setDescription={setDescription} />
+                        </section>
+                        <section className={stylesNosotros.accionesEdicion}>
+                          <button
+                            type="button"
+                            className={stylesNosotros.botonCancelar}
+                            onClick={() => setCurrentEditIndex(null)}
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            className={stylesNosotros.botonGuardar}
+                            onClick={guardarCambios}
+                          >
+                            Guardar Cambios
+                          </button>
+                        </section>
                       </section>
-                      <section className={stylesNosotros.accionesEdicion}>
-                        <button
-                          type="button"
-                          className={stylesNosotros.botonCancelar}
-                          onClick={() => setCurrentEditIndexA(null)}
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          className={stylesNosotros.botonGuardar}
-                          onClick={() => guardarCambiosA(index)}
-                        >
-                          Guardar Cambios
-                        </button>
-                      </section>
-                    </section>
-                  ) : (
-                    <>
-                      <header className={stylesNosotros.encabezadoBloque}>
-                        <h3 className={stylesNosotros.tituloBloque}>
-                          {item.titulo || item.title}
-                        </h3>
+                    ) : (
+                      <section className={stylesNosotros.cuerpoBloque}>
+                        <section className={stylesNosotros.contenidoTexto}>
+                          <DetallesTres
+                            Descripcion={
+                              item?.contenido || "Descripción no disponible"
+                            }
+                          />
+                        </section>
 
                         {esAdministrador && (
                           <button
                             type="button"
                             className={stylesNosotros.botonEditar}
-                            onClick={() => cambiarElementoA(index)}
-                            title={`Editar ${item.titulo || item.title}`}
-                            aria-label={`Editar ${item.titulo || item.title}`}
+                            onClick={() => cambiarElemento(index)}
+                            title="Editar sección"
+                            aria-label="Editar sección"
                           >
                             <Image
                               className={stylesNosotros.icono_edit}
                               width={20}
                               height={20}
-                              src="/editar-theme-black.svg"
+                              src={
+                                temaActual === "oscuro"
+                                  ? "/editar-theme-white.svg"
+                                  : "/editar-theme-black.svg"
+                              }
                               alt="Editar"
                             />
                           </button>
                         )}
-                      </header>
-
-                      <section className={stylesNosotros.contenidoTexto}>
-                        <DetallesCuatro
-                          descripcion={
-                            item?.contenido || "Descripción no disponible"
-                          }
-                        />
                       </section>
-                    </>
-                  )}
-                </article>
-              ))}
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {}
+            <section className={stylesNosotros.tarjetaSeccion}>
+              <h2 className={stylesNosotros.tituloSeccion}>EpíComputers...</h2>
+
+              <section className={stylesNosotros.listaElementos}>
+                {descriptionsA.map((item, index) => (
+                  <article key={index} className={stylesNosotros.bloqueItem}>
+                    {currentEditIndexA === index ? (
+                      <section>
+                        <section className={stylesNosotros.contenedorEditor}>
+                          <Tiptap setDescription={setDescriptionA} />
+                        </section>
+                        <section className={stylesNosotros.accionesEdicion}>
+                          <button
+                            type="button"
+                            className={stylesNosotros.botonCancelar}
+                            onClick={() => setCurrentEditIndexA(null)}
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            className={stylesNosotros.botonGuardar}
+                            onClick={() => guardarCambiosA(index)}
+                          >
+                            Guardar Cambios
+                          </button>
+                        </section>
+                      </section>
+                    ) : (
+                      <>
+                        <header className={stylesNosotros.encabezadoBloque}>
+                          <h3 className={stylesNosotros.tituloBloque}>
+                            {item.titulo || item.title}
+                          </h3>
+
+                          {esAdministrador && (
+                            <button
+                              type="button"
+                              className={stylesNosotros.botonEditar}
+                              onClick={() => cambiarElementoA(index)}
+                              title={`Editar ${item.titulo || item.title}`}
+                              aria-label={`Editar ${item.titulo || item.title}`}
+                            >
+                              <Image
+                                className={stylesNosotros.icono_edit}
+                                width={20}
+                                height={20}
+                                src="/editar-theme-black.svg"
+                                alt="Editar"
+                              />
+                            </button>
+                          )}
+                        </header>
+
+                        <section className={stylesNosotros.contenidoTexto}>
+                          <DetallesCuatro
+                            descripcion={
+                              item?.contenido || "Descripción no disponible"
+                            }
+                          />
+                        </section>
+                      </>
+                    )}
+                  </article>
+                ))}
+              </section>
             </section>
           </section>
-        </section>
+        </main>
       </main>
     </section>
   );

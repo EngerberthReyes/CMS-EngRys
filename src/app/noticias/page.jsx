@@ -549,6 +549,17 @@ const Noticias = () => {
     versionUsuario,
   );
 
+  useEffect(() => {
+    if (post.length > 0 || noticia.length > 0) {
+      document.body.style.overflow = "auto";
+    } else {
+      document.body.style.overflow = "hidden";
+    }
+    return () => {
+      document.body.style.overflow = "auto";
+    };
+  }, [post.length, noticia.length]);
+
   return (
     <section className={stylesNoticias.contenedorGeneral}>
       <header className={stylesNoticias.header}>

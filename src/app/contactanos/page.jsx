@@ -468,14 +468,15 @@ const Contactanos = () => {
                   {errorEnvio && (
                     <p className={stylesContactanos.errorTexto}>{errorEnvio}</p>
                   )}
-
-                  <button
-                    type="submit"
-                    className={stylesContactanos.botonPrincipal}
-                    disabled={isSubmitting}
-                  >
-                    {isSubmitting ? "Enviando..." : "Enviar Correo"}
-                  </button>
+                  <section style={{ textAlign: "end" }}>
+                    <button
+                      type="submit"
+                      className={stylesContactanos.botonPrincipal}
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? "Enviando..." : "Enviar Correo"}
+                    </button>
+                  </section>
                 </form>
 
                 {mensajeCorreoAceptado && (

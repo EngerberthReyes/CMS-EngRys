@@ -17,7 +17,18 @@ input[type="number"]::-webkit-outer-spin-button {
 
 @font-face {
   font-family: "ProximaNovaRegular";
-  src: url("./CSS/Fuentes/ProximaNovaRegular.otf");
+  src: url("./CSS/Fuentes/ProximaNovaRegular.otf") format("opentype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "NotoSans";
+  src: url("./CSS/Fuentes/NotoSans-Regular.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
 
 input[type="number"] {
@@ -73,7 +84,7 @@ input[type="file"]::file-selector-button {
 html,
 body {
   color: rgb(var(--foreground-rgb));
-  font-family: ProximaNovaRegular, "ProximaNovaRegular" !important;
+  font-family: "NotoSans", "ProximaNovaRegular" !important;
   width: 100%;
   word-break: break-word;
   display: flex;

@@ -136,10 +136,19 @@
   border: 1.5px solid #ff7a45;
 }
 
+.mainPrincipal {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+  width: 100%;
+}
+
 .contenedorPrincipal {
   width: 100%;
   max-width: 1320px;
-  margin: 0 auto;
+  justify-content: center;
   padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem);
   display: flex;
   flex-direction: column;
