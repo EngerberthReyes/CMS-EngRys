@@ -205,7 +205,6 @@
   gap: clamp(0.85rem, 1.5vw, 1.35rem);
   width: 100%;
   max-width: 1480px;
-  margin-inline: auto;
   min-width: 0;
 }
 
