@@ -75,6 +75,27 @@ const SobreNosotros = () => {
     }
   }, [usuario]);
 
+  const [temaActual, setTemaActual] = useState("claro");
+
+  useEffect(() => {
+    const consultaModoOscuro = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    );
+
+    const manejarCambioDeTema = (event) => {
+      const modoOscuro = event.matches;
+      document.body.classList.toggle("modo-oscuro", modoOscuro);
+      setTemaActual(modoOscuro ? "oscuro" : "claro");
+    };
+
+    manejarCambioDeTema(consultaModoOscuro);
+    consultaModoOscuro.addEventListener("change", manejarCambioDeTema);
+
+    return () => {
+      consultaModoOscuro.removeEventListener("change", manejarCambioDeTema);
+    };
+  }, []);
+
   useEffect(() => {
     const fetchDescriptions = async () => {
       try {
@@ -376,7 +397,11 @@ const SobreNosotros = () => {
                                 className={stylesNosotros.icono_edit}
                                 width={20}
                                 height={20}
-                                src="/editar-theme-black.svg"
+                                src={
+                                  temaActual === "oscuro"
+                                    ? "/editar-theme-white.svg"
+                                    : "/editar-theme-black.svg"
+                                }
                                 alt="Editar"
                               />
                             </button>

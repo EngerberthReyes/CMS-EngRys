@@ -26,6 +26,27 @@ const PaginaPrincipal = () => {
     }
   }, []);
 
+  const [temaActual, setTemaActual] = useState("claro");
+
+  useEffect(() => {
+    const consultaModoOscuro = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    );
+
+    const manejarCambioDeTema = (event) => {
+      const modoOscuro = event.matches;
+      document.body.classList.toggle("modo-oscuro", modoOscuro);
+      setTemaActual(modoOscuro ? "oscuro" : "claro");
+    };
+
+    manejarCambioDeTema(consultaModoOscuro);
+    consultaModoOscuro.addEventListener("change", manejarCambioDeTema);
+
+    return () => {
+      consultaModoOscuro.removeEventListener("change", manejarCambioDeTema);
+    };
+  }, []);
+
   const obtenerDescripcionInicial = useCallback(async () => {
     try {
       const respuesta = await axios.get("/API/descripcionInicial/1");
@@ -206,7 +227,11 @@ const PaginaPrincipal = () => {
                       <Image
                         width={18}
                         height={18}
-                        src="/editar-theme-black.svg"
+                        src={
+                          temaActual === "oscuro"
+                            ? "/editar-theme-white.svg"
+                            : "/editar-theme-black.svg"
+                        }
                         alt="Editar"
                       />
                       <span>{editandoDescripcion ? "Cancelar" : "Editar"}</span>
