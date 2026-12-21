@@ -5,6 +5,7 @@ import axios from "axios";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import Header from "@/componentes/header/header";
 import { useForm } from "react-hook-form";
 import { Notificacion } from "@/componentes/notificacionRestrablecer/notificaciones.jsx";
 import stylesContactanos from "../CSS/styles-contactanos.module.css";
@@ -263,70 +264,7 @@ const Contactanos = () => {
 
   return (
     <section className={stylesContactanos.contenedorGeneral}>
-      <header className={stylesContactanos.header}>
-        <Link href="/" className={stylesContactanos.enlaceNormal}>
-          <h1 className={stylesContactanos.tituloHeader}>EpíComputers</h1>
-        </Link>
-        <nav
-          aria-label="Navegación principal"
-          className={`${stylesContactanos.seccionEnlace} ${stylesContactanos.seccionEnlaceAumentada}`}
-        >
-          <Link className={stylesContactanos.enlace} href="/noticias">
-            Noticias
-          </Link>
-          <Link className={stylesContactanos.enlace} href="/sobre_nosotros">
-            Sobre Nosotros
-          </Link>
-          <Link
-            className={`${stylesContactanos.enlace} ${stylesContactanos.enlaceActivo}`}
-            href="/contactanos"
-          >
-            Contáctanos
-          </Link>
-        </nav>
-
-        <section className={stylesContactanos.seccionEnlace}>
-          {usuario ? (
-            <>
-              <Link
-                href="/perfil"
-                className={`${stylesContactanos.enlace} ${stylesContactanos.usuarioPerfil}`}
-              >
-                <Image
-                  className={stylesContactanos.imagenes}
-                  width={36}
-                  height={36}
-                  src={usuario?.fotoPerfil || "/Imagenes/epigrafe73.png"}
-                  alt={nombreDeUsuario || "Imagen de perfil"}
-                />
-                <section className={stylesContactanos.usuarioDatos}>
-                  <span>{nombreDeUsuario}</span>
-                  <span className={stylesContactanos.usuarioCorreo}>
-                    {usuario.correoElectronicoDeUsuario}
-                  </span>
-                </section>
-              </Link>
-              <button
-                type="button"
-                className={`${stylesContactanos.enlace} ${stylesContactanos.usuarioPerfil}`}
-                onClick={cerrarPerfil}
-              >
-                Cerrar Sesión
-              </button>
-            </>
-          ) : (
-            <>
-              <Link className={stylesContactanos.enlace} href="/iniciar_sesion">
-                Iniciar Sesión
-              </Link>
-              <Link className={stylesContactanos.enlace} href="/registro">
-                Registrarse
-              </Link>
-            </>
-          )}
-        </section>
-      </header>
-
+      <Header onUsuarioCargado={setUsuario} />
       <main className={stylesContactanos.mainPrincipal}>
         <section className={stylesContactanos.main}>
           {usuario && (

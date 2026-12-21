@@ -1,24 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useState, useEffect } from "react";
 import axios from "axios";
+import Header from "@/componentes/header/header";
 import DetallesTres from "@/componentes/DetallesGenerales/DetallesTres";
 import DetallesCuatro from "@/componentes/DetallesGenerales/DetallesCuatro";
 import { Tiptap } from "@/componentes/DetallesGenerales/TipTap";
-import { useRouter } from "next/navigation";
 import "../CSS/aplicacion.css";
 import stylesNosotros from "../CSS/styles-sobre-nosotros.module.css";
 
 const SobreNosotros = () => {
-  const router = useRouter();
   const [usuario, setUsuario] = useState(null);
-  const [perfilCerrado, setPerfilCerrado] = useState(false);
   const [description, setDescription] = useState("");
   const [currentEditIndex, setCurrentEditIndex] = useState(null);
   const [descriptions, setDescriptions] = useState([]);
-  const [nombreDeUsuario, setNombreDeUsuario] = useState("");
 
   const [descriptionA, setDescriptionA] = useState("");
   const [currentEditIndexA, setCurrentEditIndexA] = useState(null);
@@ -49,31 +45,6 @@ const SobreNosotros = () => {
     { label: "Servicio al Cliente", apiUrl: "/API/descripcionInicial/4" },
     { label: "Responsabilidad Social", apiUrl: "/API/descripcionInicial/5" },
   ];
-
-  useEffect(() => {
-    const obtenerPerfil = async () => {
-      if (perfilCerrado) return;
-      try {
-        const respuesta = await axios.get("../API/perfil");
-        setUsuario(respuesta.data.sesionUsuario || null);
-      } catch (error) {
-        console.error("Error al obtener perfil:", error);
-      }
-    };
-    obtenerPerfil();
-  }, [perfilCerrado]);
-
-  useEffect(() => {
-    if (usuario) {
-      const nombreCompleto = usuario.nombreCompletoUsuario || "";
-      const partes = nombreCompleto.trim().split(/\s+/);
-      setNombreDeUsuario(
-        partes.length >= 3
-          ? `${partes[0]} ${partes[2]}`
-          : `${partes[0] || ""} ${partes[1] || ""}`.trim(),
-      );
-    }
-  }, [usuario]);
 
   const [temaActual, setTemaActual] = useState("claro");
 
@@ -125,18 +96,6 @@ const SobreNosotros = () => {
     };
     fetchDescriptionsA();
   }, []);
-
-  const cerrarPerfil = async () => {
-    try {
-      await axios.get("../API/cerrarPerfil");
-      setPerfilCerrado(true);
-      setUsuario(null);
-    } catch (error) {
-      console.error("Error al cerrar sesión:", error);
-    } finally {
-      router.push("/");
-    }
-  };
 
   const cambiarElemento = (index) => {
     setCurrentEditIndex(index);
@@ -206,71 +165,10 @@ const SobreNosotros = () => {
 
   return (
     <section className={stylesNosotros.contenedorBody}>
-      <header className={stylesNosotros.header}>
-        <Link href="/" className={stylesNosotros.enlaceNormal}>
-          <h1 className={stylesNosotros.tituloHeader}>EpíComputers</h1>
-        </Link>
+      <Header onUsuarioCargado={setUsuario} />
 
-        <nav className={stylesNosotros.seccionEnlace}>
-          <Link className={stylesNosotros.enlace} href="/noticias">
-            Noticias
-          </Link>
-          <Link
-            className={`${stylesNosotros.enlace} ${stylesNosotros.enlaceActivo}`}
-            href="/sobre_nosotros"
-          >
-            Sobre Nosotros
-          </Link>
-          <Link className={stylesNosotros.enlace} href="/contactanos">
-            Contáctanos
-          </Link>
-        </nav>
-
-        <section className={stylesNosotros.seccionEnlace}>
-          {usuario ? (
-            <>
-              <Link
-                href="/perfil"
-                className={`${stylesNosotros.enlace} ${stylesNosotros.usuarioPerfil}`}
-              >
-                <Image
-                  className={stylesNosotros.imagenes}
-                  width={34}
-                  height={34}
-                  src={usuario?.fotoPerfil || "/Imagenes/epigrafe73.png"}
-                  alt="Foto de perfil"
-                />
-                <span className={stylesNosotros.infoUsuario}>
-                  <span className={stylesNosotros.nombreUsuario}>
-                    {nombreDeUsuario}
-                  </span>
-                  <span className={stylesNosotros.correoUsuario}>
-                    {usuario.correoElectronicoDeUsuario}
-                  </span>
-                </span>
-              </Link>
-              <button
-                type="button"
-                className={stylesNosotros.enlace}
-                onClick={cerrarPerfil}
-              >
-                Cerrar Sesión
-              </button>
-            </>
-          ) : (
-            <>
-              <Link className={stylesNosotros.enlace} href="/iniciar_sesion">
-                Iniciar Sesión
-              </Link>
-              <Link className={stylesNosotros.enlace} href="/registro">
-                Registrarse
-              </Link>
-            </>
-          )}
-        </section>
-      </header>
       <main className={stylesNosotros.mainPrincipal}>
-        <main className={stylesNosotros.contenedorPrincipal}>
+        <section className={stylesNosotros.contenedorPrincipal}>
           <section className={stylesNosotros.bannerHero}>
             <h1 className={stylesNosotros.tituloHero}>Sobre EpíComputers</h1>
             <p className={stylesNosotros.subtituloHero}>
@@ -280,7 +178,6 @@ const SobreNosotros = () => {
           </section>
 
           <section className={stylesNosotros.gridContenido}>
-            {}
             <section className={stylesNosotros.tarjetaSeccion}>
               <h2 className={stylesNosotros.tituloSeccion}>
                 Servicios de Nuestra Empresa
@@ -292,7 +189,10 @@ const SobreNosotros = () => {
                     {currentEditIndex === index ? (
                       <section>
                         <section className={stylesNosotros.contenedorEditor}>
-                          <Tiptap setDescription={setDescription} />
+                          <Tiptap
+                            setDescription={setDescription}
+                            initialContent={description}
+                          />
                         </section>
                         <section className={stylesNosotros.accionesEdicion}>
                           <button
@@ -349,7 +249,6 @@ const SobreNosotros = () => {
               </ul>
             </section>
 
-            {}
             <section className={stylesNosotros.tarjetaSeccion}>
               <h2 className={stylesNosotros.tituloSeccion}>EpíComputers...</h2>
 
@@ -359,7 +258,10 @@ const SobreNosotros = () => {
                     {currentEditIndexA === index ? (
                       <section>
                         <section className={stylesNosotros.contenedorEditor}>
-                          <Tiptap setDescription={setDescriptionA} />
+                          <Tiptap
+                            setDescription={setDescriptionA}
+                            initialContent={descriptionA}
+                          />
                         </section>
                         <section className={stylesNosotros.accionesEdicion}>
                           <button
@@ -422,7 +324,7 @@ const SobreNosotros = () => {
               </section>
             </section>
           </section>
-        </main>
+        </section>
       </main>
     </section>
   );

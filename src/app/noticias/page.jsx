@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import Post from "@/componentes/post/post.jsx";
-import NoticiasPublicadas from "@/componentes/noticias/noticias.jsx";
+import NoticiasPublicadas from "@/componentes/noticias/noticias";
+import Header from "@/componentes/header/header";
 import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import "../CSS/aplicacion.css";
@@ -562,54 +563,7 @@ const Noticias = () => {
 
   return (
     <section className={stylesNoticias.contenedorGeneral}>
-      <header className={stylesNoticias.header}>
-        <Link className={stylesNoticias.enlaceNormal} href="/">
-          <h1 className={stylesNoticias.tituloHeader}>EpíComputers</h1>
-        </Link>
-
-        <section className={stylesNoticias.seccionEnlace}>
-          {usuario ? (
-            <>
-              <Link
-                className={`${stylesNoticias.enlace} ${stylesNoticias.usuarioPerfil}`}
-                href="/perfil"
-              >
-                <Image
-                  className={stylesNoticias.imagenes}
-                  width={36}
-                  height={36}
-                  src={srcAvatarUsuario}
-                  alt={nombreDeUsuario || "Imagen de Perfil Por Defecto"}
-                  unoptimized
-                />
-                <section className={stylesNoticias.usuarioDatos}>
-                  <span>{nombreDeUsuario}</span>
-                  <span className={stylesNoticias.usuarioCorreo}>
-                    {usuario.correoElectronicoDeUsuario}
-                  </span>
-                </section>
-              </Link>
-              <button
-                type="button"
-                className={`${stylesNoticias.enlace} ${stylesNoticias.usuarioPerfil}`}
-                onClick={cerrarPerfil}
-              >
-                Cerrar Sesión
-              </button>
-            </>
-          ) : (
-            <>
-              <Link className={stylesNoticias.enlace} href="/iniciar_sesion">
-                Iniciar Sesión
-              </Link>
-              <Link className={stylesNoticias.enlace} href="/registro">
-                Registrarse
-              </Link>
-            </>
-          )}
-        </section>
-      </header>
-
+      <Header onUsuarioCargado={setUsuario} />
       <main className={stylesNoticias.mainPrincipal}>
         <section className={stylesNoticias.main}>
           <section className={stylesNoticias.barraLateralIzquierda}>

@@ -8,7 +8,17 @@ export const metadata = {
 };
 
 const RegistroLayout = ({ children }) => {
-  return children;
+  return (
+    <section
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        width: "100%",
+      }}
+    >
+      {children}
+    </section>
+  );
 };
 
 export default RegistroLayout;

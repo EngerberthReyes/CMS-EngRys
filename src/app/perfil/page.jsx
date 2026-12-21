@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
+import Header from "@/componentes/header/header";
 import axios from "axios";
 import "../CSS/aplicacion.css";
 import stylesPerfil from "../CSS/styles-perfil.module.css";
@@ -51,7 +52,6 @@ const CAMPOS_PERFIL = {
 
 const CAMPOS_REDES = ["x", "instagram", "facebook", "sitioWeb", "tiktok"];
 
-// Estos campos se muestran siempre, aunque estén vacíos, para poder agregarlos
 const CAMPOS_SIEMPRE_VISIBLES = ["direccionCompleta", ...CAMPOS_REDES];
 
 const normalizarSrcFotoPerfil = (valor) => {
@@ -527,7 +527,6 @@ const Perfil = () => {
       const direccionCompleta =
         description || direccionActualizada || usuario?.direccionCompleta || "";
 
-      // Normaliza los enlaces (agrega https:// si falta) antes de guardarlos
       const datosListos = { ...datos };
       for (const campo of CAMPOS_REDES) {
         const resultado = validarUrlRed(campo, datosListos[campo]);
@@ -669,69 +668,7 @@ const Perfil = () => {
 
   return (
     <section className={stylesPerfil.contenedorGeneral}>
-      <header className={stylesPerfil.header}>
-        <Link className={stylesPerfil.enlaceNormal} href="/">
-          <h1 className={stylesPerfil.tituloHeader}>EpíComputers</h1>
-        </Link>
-
-        <nav
-          aria-label="Navegación principal"
-          className={`${stylesPerfil.seccionEnlace} ${stylesPerfil.seccionEnlaceAumentada}`}
-        >
-          <Link className={stylesPerfil.enlace} href="/noticias">
-            Noticias
-          </Link>
-          <Link className={stylesPerfil.enlace} href="/sobre_nosotros">
-            Sobre Nosotros
-          </Link>
-          <Link className={stylesPerfil.enlace} href="/contactanos">
-            Contáctanos
-          </Link>
-        </nav>
-
-        <section className={stylesPerfil.seccionEnlace}>
-          {usuario ? (
-            <>
-              <Link
-                className={`${stylesPerfil.enlace} ${stylesPerfil.usuarioPerfil}`}
-                href="/perfil"
-              >
-                <Image
-                  className={stylesPerfil.imagenes}
-                  width={36}
-                  height={36}
-                  src={srcAvatar}
-                  alt={altAvatar}
-                  unoptimized
-                />
-                <section className={stylesPerfil.usuarioDatos}>
-                  <span>{nombreDeUsuario || "Usuario"}</span>
-                  <span className={stylesPerfil.usuarioCorreo}>
-                    {correoMostrado}
-                  </span>
-                </section>
-              </Link>
-              <button
-                type="button"
-                className={`${stylesPerfil.enlace} ${stylesPerfil.usuarioPerfil}`}
-                onClick={cerrarPerfil}
-              >
-                Cerrar Sesión
-              </button>
-            </>
-          ) : (
-            <>
-              <Link className={stylesPerfil.enlace} href="/iniciar_sesion">
-                Iniciar Sesión
-              </Link>
-              <Link className={stylesPerfil.enlace} href="/registro">
-                Registrarse
-              </Link>
-            </>
-          )}
-        </section>
-      </header>
-
+      <Header onUsuarioCargado={setUsuario} />
       <main className={stylesPerfil.mainPrincipal}>
         {mensajeEstado.texto && (
           <p
