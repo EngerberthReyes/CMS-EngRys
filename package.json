@@ -19,7 +19,7 @@
     "@tiptap/react": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@types/bcryptjs": "^3.0.0",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "bootstrap": "^5.3.9",
@@ -53,7 +53,7 @@
     "html-loader": "^5.1.0",
     "html-webpack-plugin": "^5.6.8",
     "postcss": "^8",
-    "prisma": "8.0.0-rc.45",
+    "prisma": "8.0.0-rc.46",
     "tailwindcss": "^4.3.5"
   },
   "packageManager": "pnpm@12.30.1"
