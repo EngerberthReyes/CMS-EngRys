@@ -28,6 +28,6 @@ World:
 
 mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS world; CREATE DATABASE IF NOT EXISTS world;"; Get-Content src/app/world.sql | mariadb -u root -pCONTRASEÑA world;
 
-Proceda a Ejecutar el Proyecto Usando: "pnpm dev" o "pnpm build y pnpm start" o use npm run dev o "npm run build y npm start".
+Proceda a Ejecutar el Proyecto Usando: "pnpm dev" o "pnpm build y pnpm start".
 
 Engerberth Reyes 2027.
