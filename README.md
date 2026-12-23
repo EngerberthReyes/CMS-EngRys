@@ -18,15 +18,15 @@ Desde la Raíz:
 
 CMS:
 
-mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS cms; CREATE DATABASE IF NOT EXISTS cms;"; Get-Content src/app/cms.sql | mariadb -u root -pCONTRASEÑA cms
+mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS cms; CREATE DATABASE IF NOT EXISTS cms;"; Get-Content src/app/cms.sql | mariadb -u root -pCONTRASEÑA cms;
 
 Venezuela:
 
-mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS venezuela; CREATE DATABASE IF NOT EXISTS venezuela;"; Get-Content src/app/venezuela.sql | mariadb -u root -pCONTRASEÑA venezuela
+mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS venezuela; CREATE DATABASE IF NOT EXISTS venezuela;"; Get-Content src/app/venezuela.sql | mariadb -u root -pCONTRASEÑA venezuela;
 
 World:
 
-mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS world; CREATE DATABASE IF NOT EXISTS world;"; Get-Content src/app/world.sql | mariadb -u root -pCONTRASEÑA world
+mariadb -u root -pCONTRASEÑA -e "DROP DATABASE IF EXISTS world; CREATE DATABASE IF NOT EXISTS world;"; Get-Content src/app/world.sql | mariadb -u root -pCONTRASEÑA world;
 
 Proceda a Ejecutar el Proyecto Usando: "pnpm dev o pnpm build y pnpm start"
 
