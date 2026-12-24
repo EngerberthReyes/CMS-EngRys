@@ -3,7 +3,7 @@ allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
   - nodemailer@11.1.0
-  - resend@6.51.0
+  - resend@6.51.0 || 6.51.2
   - '@prisma/composer-cli@0.46.0'
   - '@prisma/composer-prisma-cloud@0.46.0'
   - '@prisma/composer@0.46.0'
